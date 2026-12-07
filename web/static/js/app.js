@@ -14,6 +14,7 @@
   function setMenu(open) {
     mobileNav.hidden = !open;
     toggle.classList.toggle("is-open", open);
+    header.classList.toggle("is-menu-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
   }

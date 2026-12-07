@@ -518,6 +518,27 @@ body {
   transform: none;
 }
 
+/* Saat menu mobile terbuka, header ikut berwarna krem supaya panel menu
+   menyatu dengan background di belakangnya. */
+.site-header.is-menu-open {
+  border-color: rgb(38 49 39 / 0.1);
+  background: rgb(244 239 229 / 0.98);
+  box-shadow: 0 18px 40px rgb(23 32 24 / 0.16);
+  backdrop-filter: blur(16px);
+}
+
+.site-header.is-menu-open .brand-text,
+.site-header.is-menu-open .menu-toggle {
+  color: #263127;
+}
+
+.site-header.is-menu-open .mobile-nav {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 /* Hamburger dan menu mobile hanya untuk layar HP (di bawah 768px) */
 @media (min-width: 768px) {
   .menu-toggle,
