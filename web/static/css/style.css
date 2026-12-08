@@ -819,130 +819,6 @@ body.menu-open {
   font-weight: 500;
 }
 
-.menu-modal {
-  width: min(92vw, 440px);
-  max-height: 90vh;
-  padding: 0;
-  overflow: hidden;
-  color: #263127;
-  background: #f4efe5;
-  border: 0;
-  border-radius: 6px;
-  box-shadow: 0 30px 80px rgb(10 16 11 / 0.5);
-}
-
-.menu-modal::backdrop {
-  background: rgb(15 22 16 / 0.62);
-  backdrop-filter: blur(4px);
-}
-
-.menu-modal[open] {
-  animation: menu-modal-in 260ms ease;
-}
-
-@keyframes menu-modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.menu-modal__inner {
-  position: relative;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.menu-modal__close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2;
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  color: #263127;
-  background: rgb(244 239 229 / 0.92);
-  border: 0;
-  border-radius: 999px;
-  cursor: pointer;
-  transition:
-    background-color 180ms ease,
-    transform 180ms ease;
-}
-
-.menu-modal__close:hover {
-  background: #fff;
-  transform: scale(1.06);
-}
-
-.menu-modal__close svg {
-  width: 18px;
-  height: 18px;
-}
-
-.menu-modal__img {
-  display: block;
-  width: 100%;
-  height: 260px;
-  object-fit: cover;
-}
-
-.menu-modal__body {
-  padding: 26px 28px 30px;
-}
-
-.menu-modal__tag {
-  display: inline-block;
-  padding: 4px 12px;
-  color: #8a5a34;
-  background: #ead9c4;
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.menu-modal__name {
-  margin-top: 14px;
-  font-family: "Newsreader", Georgia, serif;
-  font-size: 1.7rem;
-  font-weight: 600;
-  line-height: 1.15;
-}
-
-.menu-modal__desc {
-  margin-top: 10px;
-  color: #4a554b;
-  font-size: 0.95rem;
-  line-height: 1.7;
-}
-
-.menu-modal__price {
-  margin-top: 18px;
-  color: #c28758;
-  font-family: "Newsreader", Georgia, serif;
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
-@media (max-width: 767px) {
-  .menu-modal__img {
-    height: 210px;
-  }
-
-  .menu-modal__body {
-    padding: 22px 22px 26px;
-  }
-}
-
 /* ===== Pratinjau menu layar penuh ===== */
 body.menu-expand-open {
   overflow: hidden;
@@ -1070,50 +946,10 @@ body.menu-expand-open {
 
 .menu-expand__price {
   margin-top: 1.1rem;
-  margin-bottom: 1.4rem;
   color: #a4492d;
   font-family: "Newsreader", Georgia, serif;
   font-size: 1.6rem;
   font-weight: 600;
-}
-
-.menu-expand__open {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: auto;
-  padding: 0.85rem 1.6rem 0.85rem 1.75rem;
-  color: #f4efe5;
-  background: #a4492d;
-  border: 0;
-  border-radius: 999px;
-  font-family: "DM Sans", ui-sans-serif, sans-serif;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 180ms ease,
-    transform 180ms ease;
-}
-
-.menu-expand__open svg {
-  width: 18px;
-  height: 18px;
-  transition: transform 220ms ease;
-}
-
-.menu-expand__open:hover {
-  background: #8d3c24;
-  transform: translateY(-1px);
-}
-
-.menu-expand__open:hover svg {
-  transform: translate(2px, -2px);
-}
-
-.menu-expand__open:focus-visible {
-  outline: 2px solid #263127;
-  outline-offset: 3px;
 }
 
 @keyframes menu-fade-in {
@@ -1224,8 +1060,7 @@ body.menu-expand-open {
   .menu-column__hint,
   .menu-column__media img,
   .menu-expand__backdrop,
-  .menu-expand__panel,
-  .menu-expand__open {
+  .menu-expand__panel {
     transition: none;
     animation: none;
   }
