@@ -546,3 +546,230 @@ body {
     display: none;
   }
 }
+
+/* ===== Ulasan (review) ===== */
+.reviews-section {
+  position: relative;
+  overflow: hidden;
+  background: #a4492d;
+  color: #f7ede0;
+}
+
+.reviews-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  color: rgb(84 28 16 / 0.26);
+  font-family: "Newsreader", Georgia, serif;
+  font-size: clamp(26rem, 66vw, 52rem);
+  font-weight: 600;
+  line-height: 0.7;
+  transform: translate(-50%, -46%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.reviews-heading {
+  color: #f8efe2;
+  font-family: "Newsreader", Georgia, serif;
+  font-size: clamp(2.75rem, 7vw, 5rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.reviews-stage {
+  position: relative;
+  min-height: 400px;
+  margin-top: 0.5rem;
+}
+
+.review-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 500ms ease,
+    visibility 500ms ease;
+}
+
+.review-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.review-source {
+  margin-top: 1.75rem;
+  color: rgb(247 237 224 / 0.72);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.review-author {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  margin-top: 1.4rem;
+}
+
+.review-name {
+  color: #f8efe2;
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 1.15rem;
+  font-style: italic;
+}
+
+.review-stars {
+  display: inline-flex;
+  gap: 3px;
+  color: #f0c062;
+}
+
+.review-star {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  opacity: 0.4;
+}
+
+.review-star.is-on {
+  fill: currentColor;
+  opacity: 1;
+}
+
+.review-quote {
+  position: relative;
+  max-width: 780px;
+  margin: 2.25rem auto 0;
+  padding: 0 4.5rem;
+}
+
+.review-quote p {
+  color: rgb(255 250 244 / 0.94);
+  font-size: 1.08rem;
+  font-weight: 400;
+  line-height: 1.85;
+}
+
+.quote-mark {
+  position: absolute;
+  color: rgb(248 239 226 / 0.5);
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 5.5rem;
+  line-height: 0.8;
+  user-select: none;
+}
+
+.quote-mark--open {
+  top: -0.6rem;
+  left: 0;
+}
+
+.quote-mark--close {
+  right: 0;
+  bottom: -1.2rem;
+}
+
+.review-dots {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 2.75rem;
+}
+
+.review-dot {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border: 1.5px solid rgb(248 239 226 / 0.6);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    transform 200ms ease;
+}
+
+.review-dot.is-active {
+  border-color: #f8efe2;
+  background: #f8efe2;
+  transform: scale(1.15);
+}
+
+.review-controls {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.75rem;
+}
+
+.review-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem;
+  color: rgb(248 239 226 / 0.85);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.review-play:hover {
+  color: #fff;
+  transform: scale(1.08);
+}
+
+.review-play svg {
+  width: 20px;
+  height: 20px;
+}
+
+.review-play .icon-play {
+  display: none;
+}
+
+.review-play.is-paused .icon-pause {
+  display: none;
+}
+
+.review-play.is-paused .icon-play {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .reviews-watermark {
+    font-size: clamp(20rem, 120vw, 30rem);
+  }
+
+  .reviews-stage {
+    min-height: 470px;
+  }
+
+  .review-quote {
+    margin-top: 1.75rem;
+    padding: 0 2.4rem;
+  }
+
+  .quote-mark {
+    font-size: 3.5rem;
+  }
+
+  .quote-mark--close {
+    bottom: -0.9rem;
+  }
+}

@@ -28,6 +28,76 @@
     if (e.key === "Escape") setMenu(false);
   });
 
+  // ===== Carousel ulasan =====
+  var reviewStage = document.querySelector(".reviews-stage");
+  if (reviewStage) {
+    var slides = reviewStage.querySelectorAll(".review-slide");
+    var dots = document.querySelectorAll(".review-dot");
+    var playBtn = document.querySelector("[data-review-play]");
+    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var current = 0;
+    var timer = null;
+    var playing = true;
+    var DELAY = 7000;
+
+    function showReview(i) {
+      current = (i + slides.length) % slides.length;
+      slides.forEach(function (slide, k) {
+        var active = k === current;
+        slide.classList.toggle("is-active", active);
+        slide.setAttribute("aria-hidden", active ? "false" : "true");
+      });
+      dots.forEach(function (dot, k) {
+        dot.classList.toggle("is-active", k === current);
+        dot.setAttribute("aria-current", k === current ? "true" : "false");
+      });
+    }
+
+    function stopReviews() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function startReviews() {
+      stopReviews();
+      if (playing && !reduceMotion) {
+        timer = setInterval(function () { showReview(current + 1); }, DELAY);
+      }
+    }
+
+    function setPlaying(state) {
+      playing = state;
+      if (playBtn) {
+        playBtn.classList.toggle("is-paused", !playing);
+        playBtn.setAttribute("aria-label", playing ? "Jeda ulasan" : "Mainkan ulasan");
+        playBtn.setAttribute("aria-pressed", playing ? "true" : "false");
+      }
+      if (playing) startReviews();
+      else stopReviews();
+    }
+
+    dots.forEach(function (dot, k) {
+      dot.addEventListener("click", function () {
+        showReview(k);
+        startReviews();
+      });
+    });
+
+    if (playBtn) {
+      playBtn.addEventListener("click", function () { setPlaying(!playing); });
+    }
+
+    var reviewSection = reviewStage.closest("section");
+    reviewSection.addEventListener("mouseenter", stopReviews);
+    reviewSection.addEventListener("mouseleave", function () {
+      if (playing) startReviews();
+    });
+
+    startReviews();
+  }
+
   // Efek muncul halus saat elemen masuk layar
   var items = document.querySelectorAll(".reveal");
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

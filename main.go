@@ -33,6 +33,13 @@ type Stat struct {
 	Label string
 }
 
+type Review struct {
+	Name   string
+	Source string
+	Rating int
+	Quote  string
+}
+
 type Page struct {
 	Title       string
 	Description string
@@ -40,6 +47,7 @@ type Page struct {
 	Nav         []NavItem
 	Stats       []Stat
 	Menu        []MenuItem
+	Reviews     []Review
 	Address     []string
 	Hours       []string
 	Contact     []string
@@ -57,6 +65,7 @@ func newPage() Page {
 			{"Beranda", "#beranda"},
 			{"Cerita Kami", "#cerita"},
 			{"Menu", "#menu"},
+			{"Ulasan", "#ulasan"},
 			{"Kontak", "#kontak"},
 		},
 		Stats: []Stat{
@@ -69,6 +78,13 @@ func newPage() Page {
 			{"02", "Tubruk Rempah", "Kopi robusta diseduh tradisional dengan sentuhan kayu manis dan cengkih.", "18K", "Khas Kedai"},
 			{"03", "Kopi Saring Lereng", "Biji arabika pilihan, diseduh manual untuk rasa bersih, manis, dan berkarakter.", "25K", "Pilihan Barista"},
 			{"04", "Pisang Goreng Kampung", "Pisang kepok hangat dengan taburan kelapa sangrai dan gula semut.", "20K", "Teman Ngopi"},
+		},
+		Reviews: []Review{
+			{"Ashley R.", "Yelp", 5, "Setelah dengar cerita sahabatku tentang tempat ini, akhirnya aku mampir juga. Kopi susu kampungnya hangat, gula arennya pas, dan suasananya bikin betah duduk lama. Aku sudah pasti akan kembali minggu depan!"},
+			{"Bagas P.", "Google", 5, "Tempat paling nyaman untuk bekerja sambil ngopi di sudut kota. Wifi kencang, baristanya ramah, dan tubruk rempahnya benar-benar khas. Rasanya seperti pulang ke rumah nenek."},
+			{"Sinta M.", "Yelp", 5, "Pisang goreng kampungnya juara, ditemani kopi saring lereng yang bersih dan manis alami. Harga bersahabat, porsi jujur, dan pelayanannya tulus. Langganan baru!"},
+			{"Dimas A.", "Google", 5, "Aku datang untuk kopi, tapi pulang membawa cerita. Pak Damar sempat bercerita soal biji dari Temanggung, dan itu membuat setiap tegukan terasa lebih berarti. Wajib dicoba."},
+			{"Nadia K.", "Yelp", 5, "Interiornya hangat, lampunya lembut, dan musiknya tidak berisik. Cocok untuk mengobrol panjang atau sekadar menyendiri dengan buku. Kopinya konsisten enak setiap kali datang."},
 		},
 		Address:  []string{"Jl. Melati Kecil No. 18", "Yogyakarta, 55281"},
 		Hours:    []string{"Senin — Minggu", "07.00 — 22.00 WIB"},
@@ -109,7 +125,15 @@ func cacheStatic(next http.Handler) http.Handler {
 
 func main() {
 	// Template di-embed ke dalam binary, jadi tidak perlu membawa folder web/ saat deploy.
-	tmpl, err := template.ParseFS(content, "web/templates/*.html")
+	tmpl, err := template.New("index.html").Funcs(template.FuncMap{
+		"seq": func(n int) []int {
+			out := make([]int, 0, n)
+			for i := 1; i <= n; i++ {
+				out = append(out, i)
+			}
+			return out
+		},
+	}).ParseFS(content, "web/templates/*.html")
 	if err != nil {
 		log.Fatalf("gagal memuat template: %v", err)
 	}
