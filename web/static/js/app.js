@@ -3,30 +3,87 @@
   var toggle = document.getElementById("menu-toggle");
   var mobileNav = document.getElementById("mobile-nav");
 
-  // Header berubah gaya setelah halaman di-scroll
+  // ===== Menu halaman aktif (scroll-spy) =====
+  var navLinks = document.querySelectorAll("[data-nav-link]");
+  var sections = [];
+  navLinks.forEach(function (link) {
+    var href = link.getAttribute("href");
+    if (!href || href.charAt(0) !== "#") return;
+    var exists = sections.some(function (item) { return item.id === href; });
+    if (exists) return;
+    var section = document.querySelector(href);
+    if (section) sections.push({ id: href, el: section });
+  });
+
+  function setActive(id) {
+    navLinks.forEach(function (link) {
+      var active = link.getAttribute("href") === id;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  function updateActive() {
+    if (!sections.length) return;
+    var offset = header.offsetHeight + 24;
+    var current = sections[0].id;
+    sections.forEach(function (item) {
+      if (item.el.getBoundingClientRect().top <= offset) current = item.id;
+    });
+    setActive(current);
+  }
+
+  // ===== Header berubah gaya setelah scroll =====
   function onScroll() {
-    header.classList.toggle("site-header--scrolled", window.scrollY > 24);
+    header.classList.toggle("scrolled", window.scrollY > 10);
+    updateActive();
   }
   onScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", updateActive);
 
-  // Menu mobile (hamburger)
+  // ===== Menu mobile (hamburger) =====
+  var desktop = window.matchMedia("(min-width: 768px)");
+  var isOpen = false;
+
   function setMenu(open) {
-    mobileNav.hidden = !open;
+    isOpen = open;
     toggle.classList.toggle("is-open", open);
     header.classList.toggle("is-menu-open", open);
+    mobileNav.classList.toggle("is-open", open);
+    mobileNav.setAttribute("aria-hidden", open ? "false" : "true");
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
+    document.body.classList.toggle("menu-open", open);
+    if (open) {
+      var firstLink = mobileNav.querySelector("a");
+      if (firstLink) firstLink.focus();
+    } else if (mobileNav.contains(document.activeElement)) {
+      toggle.focus();
+    }
   }
+
   toggle.addEventListener("click", function () {
-    setMenu(mobileNav.hidden);
+    setMenu(!isOpen);
   });
   mobileNav.addEventListener("click", function (e) {
     if (e.target.closest("a")) setMenu(false);
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") setMenu(false);
+    if (e.key === "Escape" && isOpen) {
+      e.preventDefault();
+      setMenu(false);
+    }
   });
+
+  function closeOnDesktop(e) {
+    if (e.matches && isOpen) setMenu(false);
+  }
+  if (desktop.addEventListener) desktop.addEventListener("change", closeOnDesktop);
+  else if (desktop.addListener) desktop.addListener(closeOnDesktop);
+
+  setMenu(false);
 
   // ===== Carousel ulasan =====
   var reviewStage = document.querySelector(".reviews-stage");
