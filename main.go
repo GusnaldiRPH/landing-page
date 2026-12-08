@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	"html/template"
 	"io/fs"
 	"log"
@@ -11,7 +12,19 @@ import (
 
 
 // Membaca file langsung dari folder proyek (jalankan `go run .` dari folder ini).
-var content fs.FS = os.DirFS(".")
+//go:embed web
+var embedded embed.FS
+
+// loadFS memakai file di dalam binary (untuk Vercel/produksi).
+// Kalau embed kosong (misalnya saat latihan lokal), baca langsung dari folder.
+func loadFS() fs.FS {
+	if _, err := fs.Stat(embedded, "web/templates/index.html"); err == nil {
+		return embedded
+	}
+	return os.DirFS(".")
+}
+
+var content = loadFS()
 
 // ===== Data halaman (diisi dari Go, dirender oleh template) =====
 
