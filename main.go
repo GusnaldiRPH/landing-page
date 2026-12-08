@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-
 // Membaca file langsung dari folder proyek (jalankan `go run .` dari folder ini).
+//
 //go:embed web
 var embedded embed.FS
 
@@ -39,6 +39,7 @@ type MenuItem struct {
 	Description string
 	Price       string
 	Tag         string
+	Image       string
 }
 
 type Stat struct {
@@ -87,10 +88,14 @@ func newPage() Page {
 			{"8", "Asal biji kopi"},
 		},
 		Menu: []MenuItem{
-			{"01", "Kopi Susu Kampung", "Espresso house blend, susu segar, dan gula aren pilihan dari lereng Menoreh.", "22K", "Paling Laris"},
-			{"02", "Tubruk Rempah", "Kopi robusta diseduh tradisional dengan sentuhan kayu manis dan cengkih.", "18K", "Khas Kedai"},
-			{"03", "Kopi Saring Lereng", "Biji arabika pilihan, diseduh manual untuk rasa bersih, manis, dan berkarakter.", "25K", "Pilihan Barista"},
-			{"04", "Pisang Goreng Kampung", "Pisang kepok hangat dengan taburan kelapa sangrai dan gula semut.", "20K", "Teman Ngopi"},
+			{"01", "Kopi Susu Kampung", "Espresso house blend, susu segar, dan gula aren pilihan dari lereng Menoreh.", "22K", "Paling Laris", "/static/img/MenuItem/kopsu.jpg"},
+			{"02", "Kopi Saring Lereng", "Biji arabika pilihan, diseduh manual untuk rasa bersih, manis, dan berkarakter.", "25K", "Pilihan Barista", "/static/img/MenuItem/Kopi Saring Lereng.jpg"},
+			{"03", "Tubruk Rempah", "Kopi robusta diseduh tradisional dengan sentuhan kayu manis dan cengkih.", "18K", "Khas Kedai", "/static/img/MenuItem/Tubruk Rempah.jpg"},
+			{"04", "Caffè Latte", "Espresso lembut dengan susu steamed dan lapisan busa halus.", "24K", "Klasik", "/static/img/MenuItem/latte.jpg"},
+			{"05", "Pisang Goreng Kampung", "Pisang kepok hangat dengan taburan kelapa sangrai dan gula semut.", "20K", "Teman Ngopi", "/static/img/MenuItem/pisang goreng.jpg"},
+			{"06", "Martabak Manis", "Martabak lembut dengan isian kacang dan cokelat, dipotong hangat.", "28K", "Favorit Malam", "/static/img/MenuItem/Martabak.jpg"},
+			{"07", "Pukis Tradisional", "Kue pukis hangat yang lembut dengan aroma santan yang khas.", "15K", "Camilan", "/static/img/MenuItem/Pukis.jpg"},
+			{"08", "Tahu Kress", "Tahu goreng renyah dengan sambal kecap segar.", "16K", "Gurih", "/static/img/MenuItem/TahuKress.jpg"},
 		},
 		Reviews: []Review{
 			{"Ashley R.", "Yelp", 5, "Setelah dengar cerita sahabatku tentang tempat ini, akhirnya aku mampir juga. Kopi susu kampungnya hangat, gula arennya pas, dan suasananya bikin betah duduk lama. Aku sudah pasti akan kembali minggu depan!"},

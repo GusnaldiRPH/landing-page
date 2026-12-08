@@ -20,7 +20,7 @@
 
     <!-- Tailwind v4 (mode browser) supaya class di template ini langsung berfungsi tanpa build step -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
-    <link rel="stylesheet" href="/static/css/style.css" />
+    <link rel="stylesheet" href="/static/css/style.css?v=2" />
     <script>document.documentElement.classList.add("js");</script>
   </head>
   <body>
@@ -133,22 +133,40 @@
               </p>
             </div>
 
-            <div class="reveal mt-14 grid gap-px overflow-hidden rounded-[2px] bg-white/12 md:grid-cols-2">
-              {{range .Menu}}<article class="menu-card group">
-                <div class="flex items-start justify-between">
-                  <span class="font-display text-sm italic text-[#e9bd62]">{{.Number}}</span>
-                  <span class="rounded-full border border-white/16 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">{{.Tag}}</span>
-                </div>
-                <div class="mt-12 flex items-end justify-between gap-5">
-                  <div>
-                    <h3 class="font-display text-2xl font-semibold sm:text-[1.8rem]">{{.Name}}</h3>
-                    <p class="mt-3 max-w-md text-sm leading-6 text-white/60">{{.Description}}</p>
-                  </div>
-                  <span class="shrink-0 font-display text-2xl font-semibold text-[#efc268]">{{.Price}}</span>
-                </div>
-              </article>
-              {{end}}
+            <div class="reveal mt-14 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {{range .Menu}}<button
+                type="button"
+                class="menu-photo"
+                data-menu-photo
+                data-name="{{.Name}}"
+                data-description="{{.Description}}"
+                data-price="{{.Price}}"
+                data-tag="{{.Tag}}"
+                data-image="{{.Image}}"
+                aria-label="Lihat detail {{.Name}}"
+                aria-haspopup="dialog"
+              >
+                <img src="{{.Image}}" alt="{{.Name}}" width="400" height="500" loading="lazy" />
+                <span class="menu-photo__hint" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+              </button>{{end}}
             </div>
+
+            <dialog class="menu-modal" id="menu-modal" aria-labelledby="menu-modal-name">
+              <div class="menu-modal__inner">
+                <button type="button" class="menu-modal__close" data-menu-close aria-label="Tutup detail">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+                <img class="menu-modal__img" data-menu-image alt="" />
+                <div class="menu-modal__body">
+                  <span class="menu-modal__tag" data-menu-tag></span>
+                  <h3 class="menu-modal__name" id="menu-modal-name" data-menu-name></h3>
+                  <p class="menu-modal__desc" data-menu-description></p>
+                  <p class="menu-modal__price" data-menu-price></p>
+                </div>
+              </div>
+            </dialog>
 
             <div class="mt-8 flex items-center justify-between gap-4">
               <p class="text-xs italic text-white/40">Tersedia pilihan susu nabati dan tingkat kemanisan.</p>
@@ -274,6 +292,6 @@
       </footer>
     </div>
 
-    <script src="/static/js/app.js" defer></script>
+    <script src="/static/js/app.js?v=2" defer></script>
   </body>
 </html>

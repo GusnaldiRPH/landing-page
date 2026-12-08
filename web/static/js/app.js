@@ -98,6 +98,48 @@
     startReviews();
   }
 
+  // ===== Popup detail menu =====
+  var menuModal = document.getElementById("menu-modal");
+  var menuPhotos = document.querySelectorAll("[data-menu-photo]");
+  if (menuModal && menuPhotos.length) {
+    var modalImage = menuModal.querySelector("[data-menu-image]");
+    var modalTag = menuModal.querySelector("[data-menu-tag]");
+    var modalName = menuModal.querySelector("[data-menu-name]");
+    var modalDesc = menuModal.querySelector("[data-menu-description]");
+    var modalPrice = menuModal.querySelector("[data-menu-price]");
+    var modalClose = menuModal.querySelector("[data-menu-close]");
+    var lastPhoto = null;
+
+    function openMenu(photo) {
+      if (menuModal.open) return;
+      lastPhoto = photo;
+      modalImage.src = photo.getAttribute("data-image") || "";
+      modalImage.alt = photo.getAttribute("data-name") || "";
+      modalTag.textContent = photo.getAttribute("data-tag") || "";
+      modalName.textContent = photo.getAttribute("data-name") || "";
+      modalDesc.textContent = photo.getAttribute("data-description") || "";
+      modalPrice.textContent = photo.getAttribute("data-price") || "";
+      menuModal.showModal();
+    }
+
+    document.addEventListener("click", function (e) {
+      var photo = e.target.closest("[data-menu-photo]");
+      if (photo) openMenu(photo);
+    });
+
+    if (modalClose) {
+      modalClose.addEventListener("click", function () { menuModal.close(); });
+    }
+
+    menuModal.addEventListener("click", function (e) {
+      if (e.target === menuModal) menuModal.close();
+    });
+
+    menuModal.addEventListener("close", function () {
+      if (lastPhoto) lastPhoto.focus();
+    });
+  }
+
   // Efek muncul halus saat elemen masuk layar
   var items = document.querySelectorAll(".reveal");
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
