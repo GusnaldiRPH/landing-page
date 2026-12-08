@@ -31,10 +31,19 @@ body {
   --header-accent: #efc268;
   --header-cta-bg: #f1b849;
   --header-cta-bg-hover: #e3a938;
-  --header-radius: 16px;
+  --header-radius: 18px;
   --header-shadow: 0 18px 40px rgb(23 32 24 / 0.12);
   --header-font: "DM Sans", sans-serif;
   --header-display: "Newsreader", Georgia, serif;
+  --header-max: 1240px;
+  --header-max-scrolled: 1120px;
+  --header-h-mobile: 60px;
+  --header-h-desktop: 64px;
+  --header-pad-x: clamp(20px, 2.5vw, 32px);
+  --brand-size: clamp(1.2rem, 1rem + 0.5vw, 1.4rem);
+  --nav-size: clamp(0.85rem, 0.78rem + 0.2vw, 0.95rem);
+  --nav-gap: clamp(18px, 0.6rem + 1.4vw, 34px);
+  --cta-size: clamp(0.82rem, 0.76rem + 0.18vw, 0.9rem);
 }
 
 .site-header {
@@ -52,10 +61,10 @@ body {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  max-width: 1024px;
-  height: 56px;
+  max-width: var(--header-max);
+  height: var(--header-h-mobile);
   margin: 0 auto;
-  padding: 0 14px;
+  padding: 0 var(--header-pad-x);
   color: #fff;
   background: transparent;
   border: 1px solid transparent;
@@ -73,8 +82,8 @@ body {
 
 @media (min-width: 768px) {
   .site-header__inner {
-    height: 48px;
-    padding: 0 16px;
+    height: var(--header-h-desktop);
+    padding: 0 var(--header-pad-x);
   }
 }
 
@@ -97,7 +106,7 @@ body {
 
 @media (min-width: 768px) {
   .site-header.scrolled .site-header__inner {
-    max-width: 896px;
+    max-width: var(--header-max-scrolled);
     transform: translateY(16px);
     border-radius: var(--header-radius);
     box-shadow: var(--header-shadow);
@@ -116,8 +125,8 @@ body {
 
 .site-brand__logo {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex: none;
   object-fit: contain;
 }
@@ -125,7 +134,7 @@ body {
 .brand-text {
   color: inherit;
   font-family: var(--header-display);
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -134,12 +143,12 @@ body {
 
 @media (min-width: 768px) {
   .site-brand__logo {
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
   }
 
   .brand-text {
-    font-size: 1.05rem;
+    font-size: var(--brand-size);
   }
 }
 
@@ -147,7 +156,7 @@ body {
 .site-nav {
   display: none;
   align-items: center;
-  gap: clamp(18px, 2.4vw, 30px);
+  gap: var(--nav-gap);
   margin-left: auto;
 }
 
@@ -161,7 +170,7 @@ body {
   position: relative;
   padding-block: 6px;
   color: rgb(255 255 255 / 0.78);
-  font-size: 0.8rem;
+  font-size: var(--nav-size);
   font-weight: 600;
   text-decoration: none;
   background: transparent;
@@ -173,7 +182,7 @@ body {
   right: 0;
   bottom: 0;
   left: 0;
-  height: 1px;
+  height: 2px;
   content: "";
   background: currentColor;
   transform: scaleX(0);
@@ -208,15 +217,17 @@ body {
 .header-cta {
   display: none;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex: none;
-  padding: 8px 16px;
+  min-height: 40px;
+  padding: 10px 20px;
   color: #273127;
   background: var(--header-cta-bg);
   border: 0;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: var(--cta-size);
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
   transition:
     background-color 180ms ease,
@@ -234,8 +245,8 @@ body {
 }
 
 .header-cta svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .site-header.scrolled .header-cta,
@@ -254,8 +265,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex: none;
   padding: 0;
   color: inherit;
@@ -272,8 +283,8 @@ body {
 }
 
 .menu-toggle__icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   overflow: visible;
 }
 
@@ -312,9 +323,9 @@ body {
   top: 100%;
   right: 12px;
   left: 12px;
-  max-width: 1024px;
+  max-width: var(--header-max);
   margin: 0 auto;
-  padding: 16px;
+  padding: 18px;
   color: var(--header-text);
   background: var(--header-bg-solid);
   border: 1px solid var(--header-border);
@@ -353,10 +364,10 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 12px;
+  padding: 16px 12px;
   color: var(--header-text);
   border-bottom: 1px solid rgb(38 49 39 / 0.1);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 600;
   text-decoration: none;
   transition: color 180ms ease;
@@ -378,12 +389,13 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 46px;
   margin-top: 16px;
-  padding: 12px 18px;
+  padding: 14px 20px;
   color: #fff;
   background: #263127;
   border-radius: 999px;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 180ms ease;
