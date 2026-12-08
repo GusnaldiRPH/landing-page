@@ -110,13 +110,59 @@
     var expandPanel = menuExpand && menuExpand.querySelector(".menu-expand__panel");
     var expandCloseEls = menuExpand ? menuExpand.querySelectorAll("[data-menu-expand-close]") : [];
     var expandReturnFocus = null;
+    var expandLoadToken = 0;
+
+    // Muat gambar dulu, lalu tampilkan. Frame lama dibuang agar tidak sempat
+    // memperlihatkan gambar menu sebelumnya saat modal baru dibuka.
+    function showExpandImage(src, alt) {
+      if (!expandImage) return;
+      var token = ++expandLoadToken;
+      expandImage.alt = alt;
+      expandImage.classList.add("is-loading");
+      expandImage.removeAttribute("src");
+
+      var preload = new Image();
+      preload.onload = function () {
+        if (token !== expandLoadToken) return;
+        expandImage.src = src;
+        var reveal = function () {
+          if (token !== expandLoadToken) return;
+          expandImage.classList.remove("is-loading");
+        };
+        if (typeof expandImage.decode === "function") {
+          expandImage.decode().then(reveal, reveal);
+        } else {
+          reveal();
+        }
+      };
+      preload.onerror = function () {
+        if (token !== expandLoadToken) return;
+        expandImage.classList.remove("is-loading");
+      };
+      preload.src = src;
+    }
+
+    // Preload semua gambar menu setelah halaman siap agar klik pertama instan.
+    function preloadMenuImages() {
+      menuPhotos.forEach(function (photo) {
+        var src = photo.getAttribute("data-image");
+        if (src) new Image().src = src;
+      });
+    }
+    if (document.readyState === "complete") {
+      preloadMenuImages();
+    } else {
+      window.addEventListener("load", preloadMenuImages, { once: true });
+    }
 
     function openExpand(photo) {
       if (!menuExpand) return;
       expandReturnFocus = document.activeElement;
       if (expandImage) {
-        expandImage.src = photo.getAttribute("data-image") || "";
-        expandImage.alt = photo.getAttribute("data-name") || "";
+        showExpandImage(
+          photo.getAttribute("data-image") || "",
+          photo.getAttribute("data-name") || ""
+        );
       }
       if (expandTag) expandTag.textContent = photo.getAttribute("data-tag") || "";
       if (expandName) expandName.textContent = photo.getAttribute("data-name") || "";

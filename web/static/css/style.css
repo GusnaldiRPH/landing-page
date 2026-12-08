@@ -599,6 +599,13 @@ body.menu-expand-open {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 1;
+  transition: opacity 320ms ease;
+}
+
+.menu-expand__media img.is-loading {
+  opacity: 0;
+  transition: none;
 }
 
 .menu-expand__body {
