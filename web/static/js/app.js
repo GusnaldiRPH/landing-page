@@ -98,7 +98,7 @@
     startReviews();
   }
 
-  // ===== Popup detail menu =====
+  // ===== Menu kolom editorial + detail =====
   var menuModal = document.getElementById("menu-modal");
   var menuPhotos = document.querySelectorAll("[data-menu-photo]");
   if (menuModal && menuPhotos.length) {
@@ -108,11 +108,23 @@
     var modalDesc = menuModal.querySelector("[data-menu-description]");
     var modalPrice = menuModal.querySelector("[data-menu-price]");
     var modalClose = menuModal.querySelector("[data-menu-close]");
-    var lastPhoto = null;
+    var modalReturnFocus = null;
+
+    var menuExpand = document.getElementById("menu-expand");
+    var expandImage = menuExpand && menuExpand.querySelector("[data-menu-expand-image]");
+    var expandTag = menuExpand && menuExpand.querySelector("[data-menu-expand-tag]");
+    var expandName = menuExpand && menuExpand.querySelector("[data-menu-expand-name]");
+    var expandDesc = menuExpand && menuExpand.querySelector("[data-menu-expand-description]");
+    var expandPrice = menuExpand && menuExpand.querySelector("[data-menu-expand-price]");
+    var expandOpen = menuExpand && menuExpand.querySelector("[data-menu-open]");
+    var expandPanel = menuExpand && menuExpand.querySelector(".menu-expand__panel");
+    var expandCloseEls = menuExpand ? menuExpand.querySelectorAll("[data-menu-expand-close]") : [];
+    var currentPhoto = null;
+    var expandReturnFocus = null;
 
     function openMenu(photo) {
       if (menuModal.open) return;
-      lastPhoto = photo;
+      modalReturnFocus = document.activeElement;
       modalImage.src = photo.getAttribute("data-image") || "";
       modalImage.alt = photo.getAttribute("data-name") || "";
       modalTag.textContent = photo.getAttribute("data-tag") || "";
@@ -122,10 +134,80 @@
       menuModal.showModal();
     }
 
+    function openExpand(photo) {
+      if (!menuExpand) {
+        openMenu(photo);
+        return;
+      }
+      currentPhoto = photo;
+      expandReturnFocus = document.activeElement;
+      if (expandImage) {
+        expandImage.src = photo.getAttribute("data-image") || "";
+        expandImage.alt = photo.getAttribute("data-name") || "";
+      }
+      if (expandTag) expandTag.textContent = photo.getAttribute("data-tag") || "";
+      if (expandName) expandName.textContent = photo.getAttribute("data-name") || "";
+      if (expandDesc) expandDesc.textContent = photo.getAttribute("data-description") || "";
+      if (expandPrice) expandPrice.textContent = photo.getAttribute("data-price") || "";
+      menuExpand.hidden = false;
+      document.body.classList.add("menu-expand-open");
+      var focusTarget = menuExpand.querySelector("[data-menu-expand-close]");
+      if (focusTarget) focusTarget.focus();
+    }
+
+    function closeExpand() {
+      if (!menuExpand || menuExpand.hidden) return;
+      menuExpand.hidden = true;
+      document.body.classList.remove("menu-expand-open");
+      if (expandReturnFocus && typeof expandReturnFocus.focus === "function") {
+        expandReturnFocus.focus();
+      }
+      expandReturnFocus = null;
+      currentPhoto = null;
+    }
+
     document.addEventListener("click", function (e) {
       var photo = e.target.closest("[data-menu-photo]");
-      if (photo) openMenu(photo);
+      if (photo) openExpand(photo);
     });
+
+    expandCloseEls.forEach(function (el) {
+      el.addEventListener("click", closeExpand);
+    });
+
+    if (expandOpen) {
+      expandOpen.addEventListener("click", function () {
+        if (currentPhoto) openMenu(currentPhoto);
+      });
+    }
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (menuModal.open) return;
+      if (menuExpand && !menuExpand.hidden) {
+        e.preventDefault();
+        closeExpand();
+      }
+    });
+
+    if (expandPanel) {
+      expandPanel.addEventListener("keydown", function (e) {
+        if (e.key !== "Tab") return;
+        var focusables = expandPanel.querySelectorAll(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        var first = focusables[0];
+        var last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
+    }
 
     if (modalClose) {
       modalClose.addEventListener("click", function () { menuModal.close(); });
@@ -136,7 +218,9 @@
     });
 
     menuModal.addEventListener("close", function () {
-      if (lastPhoto) lastPhoto.focus();
+      if (modalReturnFocus && typeof modalReturnFocus.focus === "function") {
+        modalReturnFocus.focus();
+      }
     });
   }
 
