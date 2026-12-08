@@ -99,47 +99,20 @@
   }
 
   // ===== Menu kolom editorial + detail =====
-  var menuModal = document.getElementById("menu-modal");
   var menuPhotos = document.querySelectorAll("[data-menu-photo]");
-  if (menuModal && menuPhotos.length) {
-    var modalImage = menuModal.querySelector("[data-menu-image]");
-    var modalTag = menuModal.querySelector("[data-menu-tag]");
-    var modalName = menuModal.querySelector("[data-menu-name]");
-    var modalDesc = menuModal.querySelector("[data-menu-description]");
-    var modalPrice = menuModal.querySelector("[data-menu-price]");
-    var modalClose = menuModal.querySelector("[data-menu-close]");
-    var modalReturnFocus = null;
-
+  if (menuPhotos.length) {
     var menuExpand = document.getElementById("menu-expand");
     var expandImage = menuExpand && menuExpand.querySelector("[data-menu-expand-image]");
     var expandTag = menuExpand && menuExpand.querySelector("[data-menu-expand-tag]");
     var expandName = menuExpand && menuExpand.querySelector("[data-menu-expand-name]");
     var expandDesc = menuExpand && menuExpand.querySelector("[data-menu-expand-description]");
     var expandPrice = menuExpand && menuExpand.querySelector("[data-menu-expand-price]");
-    var expandOpen = menuExpand && menuExpand.querySelector("[data-menu-open]");
     var expandPanel = menuExpand && menuExpand.querySelector(".menu-expand__panel");
     var expandCloseEls = menuExpand ? menuExpand.querySelectorAll("[data-menu-expand-close]") : [];
-    var currentPhoto = null;
     var expandReturnFocus = null;
 
-    function openMenu(photo) {
-      if (menuModal.open) return;
-      modalReturnFocus = document.activeElement;
-      modalImage.src = photo.getAttribute("data-image") || "";
-      modalImage.alt = photo.getAttribute("data-name") || "";
-      modalTag.textContent = photo.getAttribute("data-tag") || "";
-      modalName.textContent = photo.getAttribute("data-name") || "";
-      modalDesc.textContent = photo.getAttribute("data-description") || "";
-      modalPrice.textContent = photo.getAttribute("data-price") || "";
-      menuModal.showModal();
-    }
-
     function openExpand(photo) {
-      if (!menuExpand) {
-        openMenu(photo);
-        return;
-      }
-      currentPhoto = photo;
+      if (!menuExpand) return;
       expandReturnFocus = document.activeElement;
       if (expandImage) {
         expandImage.src = photo.getAttribute("data-image") || "";
@@ -163,7 +136,6 @@
         expandReturnFocus.focus();
       }
       expandReturnFocus = null;
-      currentPhoto = null;
     }
 
     document.addEventListener("click", function (e) {
@@ -175,15 +147,8 @@
       el.addEventListener("click", closeExpand);
     });
 
-    if (expandOpen) {
-      expandOpen.addEventListener("click", function () {
-        if (currentPhoto) openMenu(currentPhoto);
-      });
-    }
-
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
-      if (menuModal.open) return;
       if (menuExpand && !menuExpand.hidden) {
         e.preventDefault();
         closeExpand();
@@ -208,20 +173,6 @@
         }
       });
     }
-
-    if (modalClose) {
-      modalClose.addEventListener("click", function () { menuModal.close(); });
-    }
-
-    menuModal.addEventListener("click", function (e) {
-      if (e.target === menuModal) menuModal.close();
-    });
-
-    menuModal.addEventListener("close", function () {
-      if (modalReturnFocus && typeof modalReturnFocus.focus === "function") {
-        modalReturnFocus.focus();
-      }
-    });
   }
 
   // Efek muncul halus saat elemen masuk layar
