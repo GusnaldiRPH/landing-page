@@ -1,4 +1,6 @@
 (function () {
+  document.documentElement.classList.add("js-ready");
+
   var header = document.getElementById("site-header");
   var toggle = document.getElementById("menu-toggle");
   var mobileNav = document.getElementById("mobile-nav");
@@ -279,19 +281,65 @@
   }
 
   // Efek muncul halus saat elemen masuk layar
-  var items = document.querySelectorAll(".reveal");
+  var revealItems = document.querySelectorAll("[data-reveal]");
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!("IntersectionObserver" in window) || reduce) {
-    items.forEach(function (el) { el.classList.add("is-visible"); });
-    return;
-  }
-  var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("is-visible");
-        io.unobserve(entry.target);
+
+  document.querySelectorAll("[data-reveal-stagger]").forEach(function (group) {
+    var step = parseInt(group.getAttribute("data-reveal-stagger"), 10);
+    if (isNaN(step)) step = 90;
+    group.querySelectorAll("[data-reveal]").forEach(function (el, index) {
+      if (!el.hasAttribute("data-reveal-delay")) {
+        el.style.transitionDelay = index * step + "ms";
       }
     });
-  }, { threshold: 0.12 });
-  items.forEach(function (el) { io.observe(el); });
+  });
+
+  function countUp(el) {
+    if (el.getAttribute("data-counted") === "true") return;
+    el.setAttribute("data-counted", "true");
+    var raw = el.getAttribute("data-count") || "";
+    var match = raw.match(/\d+/);
+    if (!match) return;
+    var target = parseInt(match[0], 10);
+    var prefix = raw.slice(0, match.index);
+    var suffix = raw.slice(match.index + match[0].length);
+    var duration = 1200;
+    var startTime = null;
+
+    function tick(now) {
+      if (startTime === null) startTime = now;
+      var progress = Math.min((now - startTime) / duration, 1);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = prefix + Math.round(target * eased) + suffix;
+      if (progress < 1) requestAnimationFrame(tick);
+      else el.textContent = prefix + target + suffix;
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  if (!("IntersectionObserver" in window)) {
+    revealItems.forEach(function (el) { el.classList.add("is-visible"); });
+    if (!reduce) document.querySelectorAll("[data-count]").forEach(countUp);
+    return;
+  }
+
+  if (reduce) {
+    revealItems.forEach(function (el) { el.classList.add("is-visible"); });
+    return;
+  }
+
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add("is-visible");
+      var counter = entry.target.hasAttribute("data-count")
+        ? entry.target
+        : entry.target.querySelector("[data-count]");
+      if (counter) countUp(counter);
+      io.unobserve(entry.target);
+    });
+  }, { threshold: 0.2 });
+
+  revealItems.forEach(function (el) { io.observe(el); });
 })();
