@@ -37,13 +37,13 @@ body {
   --header-display: "Newsreader", Georgia, serif;
   --header-max: 1240px;
   --header-max-scrolled: 1120px;
-  --header-h-mobile: 60px;
-  --header-h-desktop: 64px;
-  --header-pad-x: clamp(20px, 2.5vw, 32px);
-  --brand-size: clamp(1.2rem, 1rem + 0.5vw, 1.4rem);
-  --nav-size: clamp(0.85rem, 0.78rem + 0.2vw, 0.95rem);
-  --nav-gap: clamp(18px, 0.6rem + 1.4vw, 34px);
-  --cta-size: clamp(0.82rem, 0.76rem + 0.18vw, 0.9rem);
+  --header-h-mobile: 64px;
+  --header-h-desktop: clamp(68px, 58px + 1.5vw, 84px);
+  --header-pad-x: clamp(20px, 2.2vw, 40px);
+  --brand-size: clamp(1.3rem, 1rem + 0.65vw, 1.8rem);
+  --nav-size: clamp(0.85rem, 0.74rem + 0.3vw, 1.05rem);
+  --nav-gap: clamp(16px, 0.35rem + 1.7vw, 38px);
+  --cta-size: clamp(0.85rem, 0.76rem + 0.28vw, 1.05rem);
 }
 
 .site-header {
@@ -125,8 +125,8 @@ body {
 
 .site-brand__logo {
   display: block;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   flex: none;
   object-fit: contain;
 }
@@ -134,7 +134,7 @@ body {
 .brand-text {
   color: inherit;
   font-family: var(--header-display);
-  font-size: 1.3rem;
+  font-size: 1.4rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -143,8 +143,8 @@ body {
 
 @media (min-width: 768px) {
   .site-brand__logo {
-    width: 32px;
-    height: 32px;
+    width: clamp(34px, 28px + 0.8vw, 44px);
+    height: clamp(34px, 28px + 0.8vw, 44px);
   }
 
   .brand-text {
@@ -217,10 +217,10 @@ body {
 .header-cta {
   display: none;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   flex: none;
-  min-height: 40px;
-  padding: 10px 20px;
+  min-height: 44px;
+  padding: 12px clamp(16px, 1.2vw + 8px, 28px);
   color: #273127;
   background: var(--header-cta-bg);
   border: 0;
@@ -245,8 +245,8 @@ body {
 }
 
 .header-cta svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 .site-header.scrolled .header-cta,
@@ -265,8 +265,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   flex: none;
   padding: 0;
   color: inherit;
@@ -283,8 +283,8 @@ body {
 }
 
 .menu-toggle__icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   overflow: visible;
 }
 
@@ -325,7 +325,7 @@ body {
   left: 12px;
   max-width: var(--header-max);
   margin: 0 auto;
-  padding: 18px;
+  padding: 20px;
   color: var(--header-text);
   background: var(--header-bg-solid);
   border: 1px solid var(--header-border);
@@ -364,10 +364,10 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 12px;
+  padding: 18px 14px;
   color: var(--header-text);
   border-bottom: 1px solid rgb(38 49 39 / 0.1);
-  font-size: 1rem;
+  font-size: 1.08rem;
   font-weight: 600;
   text-decoration: none;
   transition: color 180ms ease;
@@ -379,8 +379,8 @@ body {
 }
 
 .mobile-nav__links a svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   opacity: 0.5;
 }
 
@@ -389,13 +389,13 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 46px;
+  min-height: 50px;
   margin-top: 16px;
-  padding: 14px 20px;
+  padding: 16px 22px;
   color: #fff;
   background: #263127;
   border-radius: 999px;
-  font-size: 0.95rem;
+  font-size: 1.02rem;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 180ms ease;
@@ -406,8 +406,8 @@ body {
 }
 
 .mobile-nav__cta svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 body.menu-open {
