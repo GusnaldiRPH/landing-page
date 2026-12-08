@@ -118,7 +118,7 @@ func logRequests(next http.Handler) http.Handler {
 // cacheStatic memberi cache 1 jam untuk file statis (css, js, gambar).
 func cacheStatic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Cache-Control", "no-cache")
 		next.ServeHTTP(w, r)
 	})
 }
