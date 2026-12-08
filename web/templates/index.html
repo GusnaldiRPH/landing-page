@@ -20,8 +20,7 @@
 
     <!-- Tailwind v4 (mode browser) supaya class di template ini langsung berfungsi tanpa build step -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
-    <link rel="stylesheet" href="/static/css/style.css?v=4" />
-    <script>document.documentElement.classList.add("js");</script>
+    <link rel="stylesheet" href="/static/css/style.css?v=5" />
   </head>
   <body>
     <div class="min-h-screen bg-[#f4efe5] text-[#243126]">
@@ -30,22 +29,24 @@
       <main>
         <!-- ===== Hero ===== -->
         <section id="beranda" class="hero-section">
+          <div class="hero-media" aria-hidden="true">
+            <img class="hero-media__img" src="/static/img/kedai-hero.png" alt="" />
+          </div>
           <div class="hero-overlay"></div>
-          <div class="relative z-10 mx-auto flex min-h-[780px] max-w-[1240px] items-end px-5 pb-16 pt-32 sm:px-8 sm:pb-24 lg:min-h-[820px]">
+          <div class="hero-content relative z-10 mx-auto flex min-h-[780px] max-w-[1240px] items-end px-5 pb-16 pt-32 sm:px-8 sm:pb-24 lg:min-h-[820px]">
             <div class="max-w-[760px]">
-              <div class="mb-6 flex items-center gap-3 text-[#f2c25d]">
+              <div class="hero-eyebrow mb-6 flex items-center gap-3 text-[#f2c25d]">
                 <span class="h-px w-10 bg-current"></span>
                 <p class="text-xs font-bold uppercase tracking-[0.24em] sm:text-sm">Seduh Pelan, Nikmati Dalam</p>
               </div>
-              <h1 class="font-display text-[3.65rem] font-medium leading-[0.94] tracking-[-0.045em] text-white sm:text-7xl lg:text-[6.25rem]">
-                Secangkir kopi,
-                <br />
-                <em class="font-normal text-[#efc268]">seribu cerita.</em>
+              <h1 class="hero-title font-display text-[3.65rem] font-medium leading-[0.94] tracking-[-0.045em] text-white sm:text-7xl lg:text-[6.25rem]">
+                <span class="hero-line"><span class="hero-line__inner">Secangkir kopi,</span></span>
+                <span class="hero-line"><span class="hero-line__inner"><em class="font-normal text-[#efc268]">seribu cerita.</em></span></span>
               </h1>
-              <p class="mt-7 max-w-[600px] text-base leading-7 text-white/80 sm:text-lg sm:leading-8">
+              <p class="hero-desc mt-7 max-w-[600px] text-base leading-7 text-white/80 sm:text-lg sm:leading-8">
                 Kedai kecil di sudut kota, tempat kopi Nusantara bertemu percakapan hangat. Tanpa terburu-buru, seperti pulang ke rumah sendiri.
               </p>
-              <div class="mt-9 flex flex-wrap gap-3">
+              <div class="hero-actions mt-9 flex flex-wrap gap-3">
                 <a href="#menu" class="primary-button">Lihat Menu Favorit {{template "arrow" "h-4 w-4"}}</a>
                 <a href="#cerita" class="secondary-button">Kenal Lebih Dekat</a>
               </div>
@@ -60,7 +61,7 @@
         <!-- ===== Cerita ===== -->
         <section id="cerita" class="scroll-mt-24 overflow-hidden py-24 sm:py-32">
           <div class="mx-auto grid max-w-[1240px] gap-14 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-24">
-            <div class="relative reveal">
+            <div class="relative" data-reveal>
               <div class="story-image">
                 <img src="/static/img/kedai-hero.png" alt="Suasana hangat di dalam Kedai Rimbun" loading="lazy" />
               </div>
@@ -70,23 +71,23 @@
               </div>
             </div>
 
-            <div class="reveal">
-              <p class="section-eyebrow">Cerita Kami</p>
-              <h2 class="section-title mt-5">
+            <div>
+              <p class="section-eyebrow" data-reveal>Cerita Kami</p>
+              <h2 class="section-title mt-5" data-reveal>
                 Berawal dari teras rumah,
                 <br class="hidden sm:block" /> tumbuh bersama tetangga.
               </h2>
               <div class="mt-8 space-y-5 text-[15px] leading-7 text-[#667067] sm:text-base sm:leading-8">
-                <p>
+                <p data-reveal>
                   Kedai Rimbun bermula dari sebuah meja kayu di teras rumah Pak Damar. Setiap pagi, ia menyeduh kopi hasil kebun saudaranya di Temanggung untuk teman dan tetangga yang singgah.
                 </p>
-                <p>
+                <p data-reveal>
                   Dari enam cangkir sehari, obrolan itu tumbuh menjadi ruang kecil yang hidup. Hingga kini kami tetap memegang cara yang sama: memilih biji dari petani lokal, menyeduh dengan teliti, dan menyambut siapa pun sebagai kawan.
                 </p>
               </div>
-              <div class="stats mt-10 grid grid-cols-3 border-y border-[#d6d0c3] py-6">
-                {{range .Stats}}<div>
-                  <strong class="font-display text-3xl font-semibold text-[#a4492d] sm:text-4xl">{{.Value}}</strong>
+              <div class="stats mt-10 grid grid-cols-3 border-y border-[#d6d0c3] py-6" data-reveal-stagger="90">
+                {{range .Stats}}<div data-reveal>
+                  <strong class="font-display text-3xl font-semibold text-[#a4492d] sm:text-4xl" data-count="{{.Value}}">{{.Value}}</strong>
                   <span class="mt-1 block text-xs text-[#72796f] sm:text-sm">{{.Label}}</span>
                 </div>
                 {{end}}
@@ -98,7 +99,7 @@
         <!-- ===== Menu ===== -->
         <section id="menu" class="scroll-mt-20 bg-[#263127] py-24 text-white sm:py-32">
           <div class="mx-auto max-w-[1240px] px-5 sm:px-8">
-            <div class="reveal flex flex-col justify-between gap-7 sm:flex-row sm:items-end">
+            <div class="flex flex-col justify-between gap-7 sm:flex-row sm:items-end" data-reveal>
               <div>
                 <p class="section-eyebrow section-eyebrow--light">Yang Paling Disukai</p>
                 <h2 class="section-title mt-5 text-white">Menu andalan kami.</h2>
@@ -108,10 +109,11 @@
               </p>
             </div>
 
-            <div class="menu-columns reveal" data-menu-columns>
+            <div class="menu-columns" data-menu-columns data-reveal-stagger="80">
               {{range .Menu}}<button
                 type="button"
                 class="menu-column"
+                data-reveal
                 data-menu-photo
                 data-name="{{.Name}}"
                 data-description="{{.Description}}"
@@ -169,9 +171,9 @@
         <section id="ulasan" class="reviews-section scroll-mt-20">
           <span class="reviews-watermark" aria-hidden="true">R</span>
           <div class="relative z-10 mx-auto max-w-[1080px] px-5 py-24 text-center sm:px-8 sm:py-32">
-            <h2 class="reviews-heading reveal">Reviews</h2>
+            <h2 class="reviews-heading" data-reveal>Reviews</h2>
 
-            <div class="reviews-stage reveal">
+            <div class="reviews-stage" data-reveal>
               {{range $i, $r := .Reviews}}
               <figure class="review-slide{{if eq $i 0}} is-active{{end}}" aria-hidden="{{if eq $i 0}}false{{else}}true{{end}}">
                 <p class="review-source">Review by — {{$r.Source}}</p>
@@ -206,7 +208,7 @@
         <!-- ===== Kontak ===== -->
         <section id="kontak" class="scroll-mt-20 py-24 sm:py-32">
           <div class="mx-auto max-w-[1240px] px-5 sm:px-8">
-            <div class="contact-panel reveal">
+            <div class="contact-panel" data-reveal>
               <div class="contact-copy">
                 <p class="section-eyebrow">Mampir, Yuk</p>
                 <h2 class="section-title mt-5">
@@ -280,6 +282,6 @@
       </footer>
     </div>
 
-    <script src="/static/js/app.js?v=3" defer></script>
+    <script src="/static/js/app.js?v=4" defer></script>
   </body>
 </html>

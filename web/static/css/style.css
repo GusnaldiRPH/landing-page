@@ -457,13 +457,30 @@ body.menu-open {
   position: relative;
   overflow: hidden;
   min-height: 780px;
-  background-image: url("/static/img/kedai-hero.png");
-  background-position: center;
-  background-size: cover;
+  background-color: #263127;
+}
+
+.hero-media {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hero-media__img {
+  position: absolute;
+  top: -15%;
+  left: 0;
+  width: 100%;
+  height: 130%;
+  object-fit: cover;
+  object-position: center;
+  will-change: transform;
 }
 
 .hero-section::after {
   position: absolute;
+  z-index: 2;
   inset: 0;
   content: "";
   background: linear-gradient(90deg, rgb(16 23 17 / 0.42), transparent 45%);
@@ -476,6 +493,105 @@ body.menu-open {
   background:
     linear-gradient(180deg, rgb(13 20 15 / 0.55) 0%, transparent 28%),
     linear-gradient(0deg, rgb(17 25 18 / 0.78) 0%, rgb(20 28 21 / 0.04) 62%);
+}
+
+.hero-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.hero-line__inner {
+  display: block;
+  transform: translateY(110%);
+  animation: hero-line-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero-line:nth-child(2) .hero-line__inner {
+  animation-delay: 150ms;
+}
+
+.hero-eyebrow,
+.hero-desc,
+.hero-actions {
+  opacity: 0;
+  transform: translateY(18px);
+  animation: hero-fade-up 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero-eyebrow {
+  animation-delay: 450ms;
+}
+
+.hero-desc {
+  animation-delay: 600ms;
+}
+
+.hero-actions {
+  animation-delay: 750ms;
+}
+
+@keyframes hero-line-in {
+  from {
+    transform: translateY(110%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-content {
+      animation: hero-content-out linear both;
+      animation-duration: auto;
+      animation-timeline: scroll(root);
+      animation-range: 0 60vh;
+    }
+
+    .hero-media__img {
+      animation: hero-parallax linear both;
+      animation-duration: auto;
+      animation-timeline: scroll(root);
+      animation-range: 0 60vh;
+    }
+  }
+}
+
+@keyframes hero-content-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-60px);
+  }
+}
+
+@keyframes hero-parallax {
+  from {
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    transform: translateY(10vh) scale(1.05);
+  }
 }
 
 .hero-note {
@@ -1168,8 +1284,8 @@ body.menu-expand-open {
     min-height: 740px;
   }
 
-  .hero-section {
-    background-position: 61% center;
+  .hero-media__img {
+    object-position: 61% center;
   }
 
   .hero-section::after {
@@ -1203,6 +1319,23 @@ body.menu-expand-open {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+
+  .hero-line__inner,
+  .hero-eyebrow,
+  .hero-desc,
+  .hero-actions,
+  .hero-content,
+  .hero-media__img {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .js-ready [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 /* Status header (scroll/menu) diatur pada blok "Header / navigasi" di atas. */
@@ -1228,17 +1361,24 @@ body.menu-expand-open {
 }
 
 /* ===== Efek muncul saat scroll (hanya aktif jika JavaScript jalan) ===== */
-.js .reveal {
+.js-ready [data-reveal] {
   opacity: 0;
   transform: translateY(24px);
   transition:
-    opacity 700ms ease,
-    transform 700ms ease;
+    opacity 800ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 800ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.js .reveal.is-visible {
+.js-ready [data-reveal].is-visible {
   opacity: 1;
   transform: none;
+}
+
+.js-ready .menu-column[data-reveal] {
+  transition:
+    opacity 800ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 800ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    flex-grow 520ms cubic-bezier(0.22, 0.7, 0.2, 1);
 }
 
 /* ===== Ulasan (review) ===== */
