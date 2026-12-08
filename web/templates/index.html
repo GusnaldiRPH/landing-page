@@ -25,32 +25,7 @@
   </head>
   <body>
     <div class="min-h-screen bg-[#f4efe5] text-[#243126]">
-      <header class="site-header" id="site-header">
-        <div class="mx-auto flex h-[76px] max-w-[1240px] items-center justify-between px-5 sm:px-8">
-          <a href="#beranda" class="flex items-center gap-3" aria-label="Kedai Rimbun, kembali ke beranda">
-            <img src="/static/img/logo-transparan.png" alt="Logo Kedai Rimbun" class="h-8 w-8 shrink-0 object-contain" />
-            <span class="brand-text font-display text-[1.55rem] font-semibold tracking-tight">Kedai Rimbun</span>
-          </a>
-
-          <nav class="hidden items-center gap-6 md:flex lg:gap-8" aria-label="Navigasi utama">
-            {{range .Nav}}<a href="{{.Href}}" class="nav-link">{{.Label}}</a>
-            {{end}}
-          </nav>
-
-          <a href="#kontak" class="header-cta hidden items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition lg:flex">
-            Kunjungi Kami {{template "arrow" "h-4 w-4"}}
-          </a>
-
-          <button type="button" id="menu-toggle" class="menu-toggle md:hidden" aria-label="Buka menu" aria-expanded="false" aria-controls="mobile-nav">
-            <span></span><span></span><span></span>
-          </button>
-        </div>
-
-        <nav id="mobile-nav" class="mobile-nav md:hidden" aria-label="Navigasi seluler" hidden>
-          {{range .Nav}}<a href="{{.Href}}">{{.Label}} {{template "arrow" "h-4 w-4"}}</a>
-          {{end}}
-        </nav>
-      </header>
+      {{template "header" .}}
 
       <main>
         <!-- ===== Hero ===== -->
