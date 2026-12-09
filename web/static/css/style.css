@@ -1451,6 +1451,27 @@ body.menu-expand-open {
   line-height: 1.55;
 }
 
+.contact-detail__links a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(233 189 98 / 0.42);
+  text-underline-offset: 4px;
+  transition:
+    color 180ms ease,
+    text-decoration-color 180ms ease;
+}
+
+.contact-detail__links a:hover {
+  color: #e9bd62;
+  text-decoration-color: #e9bd62;
+}
+
+.contact-detail__links a:focus-visible {
+  outline: 2px solid #e9bd62;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 .contact-social {
   padding-top: 24px;
 }
@@ -1506,8 +1527,7 @@ body.menu-expand-open {
 }
 
 .contact-card__actions {
-  margin-top: auto;
-  padding-top: 28px;
+  padding-top: 22px;
 }
 
 .contact-card__cta {
@@ -1580,6 +1600,10 @@ body.menu-expand-open {
 
 @media (prefers-reduced-motion: reduce) {
   .contact-map iframe {
+    transition: none;
+  }
+
+  .contact-detail__links a {
     transition: none;
   }
 

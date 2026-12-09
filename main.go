@@ -56,6 +56,11 @@ type Review struct {
 	Quote  string
 }
 
+type ContactLink struct {
+	Label string
+	Href  template.URL
+}
+
 type Page struct {
 	Title       string
 	Description string
@@ -66,7 +71,7 @@ type Page struct {
 	Reviews     []Review
 	Address     []string
 	Hours       []string
-	Contact     []string
+	Contacts    []ContactLink
 	WhatsApp    string
 	MapsURL     string
 	MapsEmbed   string
@@ -110,9 +115,12 @@ func newPage() Page {
 			{"Dimas A.", "Google", 5, "Aku datang untuk kopi, tapi pulang membawa cerita. Pak Damar sempat bercerita soal biji dari Temanggung, dan itu membuat setiap tegukan terasa lebih berarti. Wajib dicoba."},
 			{"Nadia K.", "Yelp", 5, "Interiornya hangat, lampunya lembut, dan musiknya tidak berisik. Cocok untuk mengobrol panjang atau sekadar menyendiri dengan buku. Kopinya konsisten enak setiap kali datang."},
 		},
-		Address:   address,
-		Hours:     []string{"Senin — Minggu", "07.00 — 22.00 WIB"},
-		Contact:   []string{"+62 812 3456 7890", "halo@kedairimbun.id"},
+		Address: address,
+		Hours:   []string{"Senin — Minggu", "07.00 — 22.00 WIB"},
+		Contacts: []ContactLink{
+			{Label: "+62 812 3456 7890", Href: template.URL("tel:+6281234567890")},
+			{Label: "halo@kedairimbun.id", Href: template.URL("mailto:halo@kedairimbun.id")},
+		},
 		WhatsApp:  "https://wa.me/6281234567890?text=Halo%20Kedai%20Rimbun",
 		MapsURL:   "https://www.google.com/maps/dir/?api=1&destination=" + mapsQuery,
 		MapsEmbed: "https://www.google.com/maps?q=" + mapsQuery + "&z=16&output=embed",
