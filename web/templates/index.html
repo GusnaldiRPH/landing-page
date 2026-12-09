@@ -277,12 +277,12 @@
                 <div class="contact-detail">
                   <span>Jam Buka</span>
                   <ul class="contact-hours">
-                    {{range .Hours}}
-                    <li class="contact-hours__row{{if .IsToday}} is-today{{end}}">
-                      <span class="contact-hours__day">{{.Day}}{{if .IsToday}} <span class="contact-hours__today">Hari ini</span>{{end}}</span>
+                    {{range .Hours}}{{if .IsToday}}
+                    <li class="contact-hours__row is-today">
+                      <span class="contact-hours__day"><span data-today-day>{{.Day}}</span> <span class="contact-hours__today">Hari ini</span></span>
                       <span class="contact-hours__time">{{.OpenLabel}} — {{.CloseLabel}}</span>
                     </li>
-                    {{end}}
+                    {{end}}{{end}}
                   </ul>
                 </div>
                 <div class="contact-detail">
@@ -357,6 +357,6 @@
       </footer>
     </div>
 
-    <script src="/static/js/app.js?v=5" defer></script>
+    <script src="/static/js/app.js?v=6" defer></script>
   </body>
 </html>

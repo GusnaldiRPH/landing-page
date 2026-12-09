@@ -345,11 +345,31 @@
 
   // ===== Status buka/tutup dinamis =====
   var statusBadge = document.querySelector("[data-open-status]");
+  var todayDayEl = document.querySelector("[data-today-day]");
+
+  function syncTodayDay() {
+    if (!todayDayEl || typeof Intl === "undefined") return;
+    try {
+      var dayName = new Intl.DateTimeFormat("id-ID", {
+        weekday: "long",
+        timeZone: "Asia/Jakarta"
+      }).format(new Date());
+      if (dayName) {
+        todayDayEl.textContent = dayName.charAt(0).toUpperCase() + dayName.slice(1);
+      }
+    } catch (e) {}
+  }
+
+  if (todayDayEl) {
+    syncTodayDay();
+  }
+
   if (statusBadge) {
     var statusUrl = statusBadge.getAttribute("data-status-url") || "/api/status";
     var statusLabel = statusBadge.querySelector("[data-open-status-label]");
 
     function refreshOpenStatus() {
+      syncTodayDay();
       if (typeof fetch !== "function") return;
       fetch(statusUrl, { cache: "no-store" })
         .then(function (res) {
