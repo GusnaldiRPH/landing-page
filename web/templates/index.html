@@ -20,7 +20,7 @@
 
     <!-- Tailwind v4 (mode browser) supaya class di template ini langsung berfungsi tanpa build step -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
-    <link rel="stylesheet" href="/static/css/style.css?v=10" />
+    <link rel="stylesheet" href="/static/css/style.css?v=11" />
   </head>
   <body>
     <div class="min-h-screen bg-[#f4efe5] text-[#243126]">
@@ -248,7 +248,7 @@
               <div class="contact-card">
                 <div class="contact-card__head">
                   <p class="contact-card__eyebrow">Kunjungi Kami</p>
-                  <span class="contact-status"><span class="contact-status__dot" aria-hidden="true"></span>Buka setiap hari</span>
+                  <span class="contact-status" data-open-status data-status-url="/api/status" data-tone="{{.Status.Tone}}" aria-live="polite"><span class="contact-status__dot" aria-hidden="true"></span><span data-open-status-label>{{.Status.Label}}</span></span>
                 </div>
 
                 <div class="contact-card__actions">
@@ -264,7 +264,14 @@
                 </div>
                 <div class="contact-detail">
                   <span>Jam Buka</span>
-                  <p>{{range $i, $l := .Hours}}{{if $i}}<br />{{end}}{{$l}}{{end}}</p>
+                  <ul class="contact-hours">
+                    {{range .Hours}}
+                    <li class="contact-hours__row{{if .IsToday}} is-today{{end}}">
+                      <span class="contact-hours__day">{{.Day}}{{if .IsToday}} <span class="contact-hours__today">Hari ini</span>{{end}}</span>
+                      <span class="contact-hours__time">{{.OpenLabel}} — {{.CloseLabel}}</span>
+                    </li>
+                    {{end}}
+                  </ul>
                 </div>
                 <div class="contact-detail">
                   <span>Kontak</span>
@@ -330,6 +337,6 @@
       </footer>
     </div>
 
-    <script src="/static/js/app.js?v=4" defer></script>
+    <script src="/static/js/app.js?v=5" defer></script>
   </body>
 </html>

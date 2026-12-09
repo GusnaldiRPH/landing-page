@@ -2,6 +2,8 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log"
@@ -61,6 +63,39 @@ type ContactLink struct {
 	Href  template.URL
 }
 
+type OpeningHour struct {
+	Day     string
+	Open    int
+	Close   int
+	IsToday bool
+}
+
+func (h OpeningHour) OpenLabel() string {
+	return formatClock(h.Open)
+}
+
+func (h OpeningHour) CloseLabel() string {
+	return formatClock(h.Close)
+}
+
+type OpenStatus struct {
+	IsOpen bool   `json:"is_open"`
+	Tone   string `json:"tone"`
+	Label  string `json:"label"`
+}
+
+var wib = time.FixedZone("WIB", 7*60*60)
+
+var openingHours = []OpeningHour{
+	{Day: "Senin", Open: 7 * 60, Close: 22 * 60},
+	{Day: "Selasa", Open: 7 * 60, Close: 22 * 60},
+	{Day: "Rabu", Open: 7 * 60, Close: 22 * 60},
+	{Day: "Kamis", Open: 7 * 60, Close: 22 * 60},
+	{Day: "Jumat", Open: 7 * 60, Close: 22 * 60},
+	{Day: "Sabtu", Open: 7 * 60, Close: 22 * 60},
+	{Day: "Minggu", Open: 7 * 60, Close: 22 * 60},
+}
+
 type Page struct {
 	Title       string
 	Description string
@@ -70,7 +105,8 @@ type Page struct {
 	Menu        []MenuItem
 	Reviews     []Review
 	Address     []string
-	Hours       []string
+	Hours       []OpeningHour
+	Status      OpenStatus
 	Contacts    []ContactLink
 	WhatsApp    string
 	MapsURL     string
@@ -78,14 +114,63 @@ type Page struct {
 	Email       string
 }
 
+func formatClock(minutes int) string {
+	return fmt.Sprintf("%02d.%02d", minutes/60, minutes%60)
+}
+
+func buildOpeningHours(now time.Time) []OpeningHour {
+	now = now.In(wib)
+	todayIdx := (int(now.Weekday()) + 6) % 7
+	hours := make([]OpeningHour, len(openingHours))
+	copy(hours, openingHours)
+	if todayIdx >= 0 && todayIdx < len(hours) {
+		hours[todayIdx].IsToday = true
+	}
+	return hours
+}
+
+func openStatus(now time.Time, hours []OpeningHour) OpenStatus {
+	if len(hours) == 0 {
+		return OpenStatus{IsOpen: false, Tone: "closed", Label: "Tutup"}
+	}
+	now = now.In(wib)
+	todayIdx := (int(now.Weekday()) + 6) % len(hours)
+	today := hours[todayIdx]
+	minutes := now.Hour()*60 + now.Minute()
+
+	if minutes < today.Open {
+		return OpenStatus{
+			IsOpen: false,
+			Tone:   "closed",
+			Label:  fmt.Sprintf("Tutup · buka %s", formatClock(today.Open)),
+		}
+	}
+	if minutes < today.Close {
+		return OpenStatus{
+			IsOpen: true,
+			Tone:   "open",
+			Label:  fmt.Sprintf("Buka sekarang · tutup %s", formatClock(today.Close)),
+		}
+	}
+	tomorrow := hours[(todayIdx+1)%len(hours)]
+	return OpenStatus{
+		IsOpen: false,
+		Tone:   "closed",
+		Label:  fmt.Sprintf("Tutup · buka besok %s", formatClock(tomorrow.Open)),
+	}
+}
+
 func newPage() Page {
+	now := time.Now().In(wib)
+	hours := buildOpeningHours(now)
+	status := openStatus(now, hours)
 	address := []string{"Jl. Melati Kecil No. 18", "Yogyakarta, 55281"}
 	mapsQuery := url.QueryEscape(strings.Join(address, ", "))
 
 	return Page{
 		Title:       "Kedai Rimbun — Secangkir kopi, seribu cerita",
 		Description: "Kedai kopi lokal di Yogyakarta. Kopi Nusantara, percakapan hangat, tanpa terburu-buru.",
-		Year:        time.Now().Year(),
+		Year:        now.Year(),
 		Nav: []NavItem{
 			{"Beranda", "#beranda"},
 			{"Cerita Kami", "#cerita"},
@@ -116,7 +201,8 @@ func newPage() Page {
 			{"Nadia K.", "Yelp", 5, "Interiornya hangat, lampunya lembut, dan musiknya tidak berisik. Cocok untuk mengobrol panjang atau sekadar menyendiri dengan buku. Kopinya konsisten enak setiap kali datang."},
 		},
 		Address: address,
-		Hours:   []string{"Senin — Minggu", "07.00 — 22.00 WIB"},
+		Hours:   hours,
+		Status:  status,
 		Contacts: []ContactLink{
 			{Label: "+62 812 3456 7890", Href: template.URL("tel:+6281234567890")},
 			{Label: "halo@kedairimbun.id", Href: template.URL("mailto:halo@kedairimbun.id")},
@@ -185,6 +271,17 @@ func main() {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err := tmpl.ExecuteTemplate(w, "index.html", newPage()); err != nil {
 			log.Printf("gagal render: %v", err)
+			http.Error(w, "terjadi kesalahan pada server", http.StatusInternalServerError)
+		}
+	})
+
+	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
+		now := time.Now().In(wib)
+		status := openStatus(now, buildOpeningHours(now))
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		if err := json.NewEncoder(w).Encode(status); err != nil {
+			log.Printf("gagal encode status: %v", err)
 			http.Error(w, "terjadi kesalahan pada server", http.StatusInternalServerError)
 		}
 	})

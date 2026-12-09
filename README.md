@@ -42,6 +42,7 @@ Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses
 | Metode | Path | Keterangan |
 | --- | --- | --- |
 | GET | `/` | Halaman utama |
+| GET | `/api/status` | Status buka/tutup kedai saat ini dalam format JSON |
 | GET | `/healthz` | Health check, mengembalikan `ok` |
 | GET | `/static/` | File statis (CSS, JS, gambar) |
 
@@ -67,7 +68,8 @@ Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses
 Data utama berada di struct `Page` pada `main.go` dan dirender oleh template:
 
 - `Address` — alamat kedai.
-- `Hours` — jam buka.
+- `Hours` — daftar jam buka 7 hari (`[]OpeningHour`) beserta penanda `IsToday`.
+- `Status` — status buka/tutup saat ini (`OpenStatus`) untuk badge dan `/api/status`.
 - `Contacts` — nomor telepon dan email dalam bentuk link `tel:`/`mailto:`.
 - `WhatsApp` — tautan WhatsApp.
 - `MapsURL` — tautan rute Google Maps.
@@ -80,7 +82,7 @@ Data utama berada di struct `Page` pada `main.go` dan dirender oleh template:
 
 - [x] Tahap 1 — peta fokus ke alamat, pin, filter, hover, dan tinggi responsif.
 - [x] Tahap 2 — CTA WhatsApp di atas, ikon WhatsApp dihapus dari baris sosial, telepon/email clickable.
-- [ ] Tahap 3 — status buka/tutup dinamis, data jam 7 hari, endpoint `/api/status`, polling.
+- [x] Tahap 3 — status buka/tutup dinamis, data jam 7 hari, endpoint `/api/status`, polling.
 - [ ] Tahap 4 — perbaikan kontras, aksesibilitas, dan tooltip ikon sosial.
 - [ ] Tahap 5 — ukuran label, tracking, dan kontras WCAG AA.
 - [ ] Tahap 6 — header scrolled, radius 16px, serta baris Patokan dan Parkir.
@@ -93,7 +95,7 @@ go vet ./...
 go test ./...
 ```
 
-Saat ini belum ada file unit test. Pemeriksaan visual dilakukan pada viewport 390px dan 1366px.
+Unit test berada di `main_test.go`. Pemeriksaan visual dilakukan pada viewport 390px dan 1366px.
 
 ## Catatan
 

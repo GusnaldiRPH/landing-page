@@ -342,4 +342,31 @@
   }, { threshold: 0.2 });
 
   revealItems.forEach(function (el) { io.observe(el); });
+
+  // ===== Status buka/tutup dinamis =====
+  var statusBadge = document.querySelector("[data-open-status]");
+  if (statusBadge) {
+    var statusUrl = statusBadge.getAttribute("data-status-url") || "/api/status";
+    var statusLabel = statusBadge.querySelector("[data-open-status-label]");
+
+    function refreshOpenStatus() {
+      if (typeof fetch !== "function") return;
+      fetch(statusUrl, { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) return null;
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || typeof data.label !== "string" || typeof data.tone !== "string") return;
+          if (statusLabel) statusLabel.textContent = data.label;
+          statusBadge.setAttribute("data-tone", data.tone);
+        })
+        .catch(function () {});
+    }
+
+    setInterval(refreshOpenStatus, 60000);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) refreshOpenStatus();
+    });
+  }
 })();
