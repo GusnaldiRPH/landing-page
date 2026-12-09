@@ -671,10 +671,10 @@ body.menu-open {
 .section-title {
   color: #263127;
   font-family: "Newsreader", Georgia, serif;
-  font-size: clamp(2.65rem, 5vw, 4.5rem);
+  font-size: clamp(2.15rem, 3.6vw, 3.25rem);
   font-weight: 500;
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
 }
 
 .story-image {
