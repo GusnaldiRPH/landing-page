@@ -87,6 +87,99 @@
 
   setMenu(false);
 
+  // ===== Slider cerita & timeline =====
+  var storyTrack = document.querySelector("[data-story-track]");
+  var storySteps = document.querySelectorAll("[data-story-step]");
+  var storyPrev = document.querySelector("[data-story-prev]");
+  var storyNext = document.querySelector("[data-story-next]");
+
+  if (storyTrack && storySteps.length) {
+    var storySlides = storyTrack.querySelectorAll("[data-story-slide]");
+    var storyIndex = 0;
+    var storyScrollRaf = null;
+
+    function updateStoryTimeline(index) {
+      storyIndex = index;
+      storySteps.forEach(function (step, k) {
+        var active = k === index;
+        var past = k < index;
+        step.classList.toggle("is-active", active);
+        step.classList.toggle("is-past", past);
+        step.setAttribute("aria-current", active ? "step" : "false");
+      });
+    }
+
+    function goToStorySlide(index) {
+      var target = (index + storySlides.length) % storySlides.length;
+      updateStoryTimeline(target);
+      var width = storyTrack.clientWidth;
+      if (width > 0) {
+        storyTrack.scrollTo({ left: target * width, behavior: "smooth" });
+      }
+    }
+
+    storyTrack.addEventListener("scroll", function () {
+      if (storyScrollRaf) cancelAnimationFrame(storyScrollRaf);
+      storyScrollRaf = requestAnimationFrame(function () {
+        var width = storyTrack.clientWidth;
+        if (!width) return;
+        var idx = Math.round(storyTrack.scrollLeft / width);
+        idx = Math.max(0, Math.min(storySlides.length - 1, idx));
+        if (idx !== storyIndex) updateStoryTimeline(idx);
+      });
+    }, { passive: true });
+
+    // Dukungan geser (drag) pakai mouse di desktop
+    var dragStartX = 0;
+    var dragStartScroll = 0;
+    var isDragging = false;
+
+    storyTrack.addEventListener("mousedown", function (e) {
+      if (e.button !== 0) return;
+      isDragging = true;
+      dragStartX = e.clientX;
+      dragStartScroll = storyTrack.scrollLeft;
+      storyTrack.classList.add("is-dragging");
+    });
+
+    window.addEventListener("mousemove", function (e) {
+      if (!isDragging) return;
+      storyTrack.scrollLeft = dragStartScroll - (e.clientX - dragStartX);
+    });
+
+    window.addEventListener("mouseup", function () {
+      if (!isDragging) return;
+      isDragging = false;
+      storyTrack.classList.remove("is-dragging");
+      var width = storyTrack.clientWidth;
+      if (width > 0) {
+        var idx = Math.round(storyTrack.scrollLeft / width);
+        idx = Math.max(0, Math.min(storySlides.length - 1, idx));
+        goToStorySlide(idx);
+      }
+    });
+
+    storySteps.forEach(function (step, k) {
+      step.addEventListener("click", function () {
+        goToStorySlide(k);
+      });
+    });
+
+    if (storyPrev) {
+      storyPrev.addEventListener("click", function () {
+        goToStorySlide(storyIndex - 1);
+      });
+    }
+
+    if (storyNext) {
+      storyNext.addEventListener("click", function () {
+        goToStorySlide(storyIndex + 1);
+      });
+    }
+
+    updateStoryTimeline(0);
+  }
+
   // ===== Carousel ulasan =====
   var reviewStage = document.querySelector(".reviews-stage");
   if (reviewStage) {

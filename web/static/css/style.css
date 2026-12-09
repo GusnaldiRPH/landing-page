@@ -689,7 +689,9 @@ body.menu-open {
 .story-image::after {
   position: absolute;
   inset: 0;
+  z-index: 2;
   content: "";
+  pointer-events: none;
   background: linear-gradient(180deg, transparent 55%, rgb(24 32 25 / 0.25));
 }
 
@@ -698,7 +700,200 @@ body.menu-open {
   height: 100%;
   object-fit: cover;
   object-position: 58% center;
-  transform: scale(1.12);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.story-slider__track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  cursor: grab;
+}
+
+.story-slider__track::-webkit-scrollbar {
+  display: none;
+}
+
+.story-slider__track.is-dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+}
+
+.story-slider__slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.story-slider__controls {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+}
+
+.story-slider__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgb(244 239 229 / 0.35);
+  border-radius: 999px;
+  color: #f4efe5;
+  background: rgb(24 32 25 / 0.68);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.story-slider__btn:hover {
+  border-color: #e9bd62;
+  color: #263127;
+  background: #e9bd62;
+}
+
+.story-slider__btn:focus-visible {
+  outline: 2px solid #e9bd62;
+  outline-offset: 2px;
+}
+
+.story-slider__btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.story-timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.story-timeline__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 18px;
+  padding: 0 0 24px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-timeline__item:last-child {
+  padding-bottom: 0;
+}
+
+.story-timeline__item:focus-visible {
+  outline: 2px solid #a4492d;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.story-timeline__rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-top: 3px;
+}
+
+.story-timeline__item:not(:last-child) .story-timeline__rail::before {
+  position: absolute;
+  top: 23px;
+  bottom: -27px;
+  left: 50%;
+  width: 1.5px;
+  content: "";
+  background: rgb(38 49 39 / 0.16);
+  transform: translateX(-50%);
+  transition: background-color 240ms ease;
+}
+
+.story-timeline__item.is-past:not(:last-child) .story-timeline__rail::before {
+  background: #a4492d;
+}
+
+.story-timeline__dot {
+  position: relative;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(38 49 39 / 0.28);
+  background: #eae3d4;
+  transition:
+    background-color 240ms ease,
+    border-color 240ms ease,
+    box-shadow 240ms ease,
+    transform 240ms ease;
+}
+
+.story-timeline__item.is-past .story-timeline__dot {
+  border-color: #a4492d;
+  background: #a4492d;
+}
+
+.story-timeline__item.is-active .story-timeline__dot {
+  border: 2px solid #a4492d;
+  background: #f4efe5;
+  box-shadow: 0 0 0 4px rgb(164 73 45 / 0.18);
+}
+
+.story-timeline__item.is-active .story-timeline__dot::after {
+  position: absolute;
+  inset: 3px;
+  content: "";
+  border-radius: 999px;
+  background: #a4492d;
+}
+
+.story-timeline__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.story-timeline__period {
+  color: #72796f;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  transition: color 200ms ease;
+}
+
+.story-timeline__title {
+  color: #263127;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  transition: color 200ms ease;
+}
+
+.story-timeline__item.is-active .story-timeline__title,
+.story-timeline__item:hover .story-timeline__title {
+  color: #a4492d;
+}
+
+.story-timeline__desc {
+  color: #667067;
+  font-size: 0.92rem;
+  line-height: 1.55;
 }
 
 .year-stamp {

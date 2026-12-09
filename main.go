@@ -51,6 +51,14 @@ type Stat struct {
 	Label string
 }
 
+type StoryItem struct {
+	Period      string
+	Title       string
+	Description string
+	Image       string
+	Alt         string
+}
+
 type Review struct {
 	Name   string
 	Source string
@@ -102,6 +110,7 @@ type Page struct {
 	Year        int
 	Nav         []NavItem
 	Stats       []Stat
+	Story       []StoryItem
 	Menu        []MenuItem
 	Reviews     []Review
 	Address     []string
@@ -187,6 +196,36 @@ func newPage() Page {
 			{"6+", "Tahun bercerita"},
 			{"12", "Petani mitra"},
 			{"8", "Asal biji kopi"},
+		},
+		Story: []StoryItem{
+			{
+				Period:      "2018",
+				Title:       "Meja Kayu di Teras Rumah",
+				Description: "Bermula dari meja kayu sederhana di teras rumah Pak Damar, menyeduh kopi Temanggung untuk teman dan tetangga.",
+				Image:       "/static/img/story/story-1.jpg",
+				Alt:         "Awal mula Kedai Rimbun di teras rumah tahun 2018",
+			},
+			{
+				Period:      "2020",
+				Title:       "Bermitra dengan Petani Lereng",
+				Description: "Menjalin kerja sama langsung dengan petani kopi di Menoreh dan Temanggung untuk menjaga kualitas panen.",
+				Image:       "/static/img/story/story-2.jpg",
+				Alt:         "Kerja sama dengan petani kopi lokal di lereng tahun 2020",
+			},
+			{
+				Period:      "2022",
+				Title:       "Ruang Seduh yang Lebih Hangat",
+				Description: "Membuka ruang duduk kayu di sudut Jalan Melati Kecil agar tamu bisa mengobrol santai tanpa terburu-buru.",
+				Image:       "/static/img/story/story-3.jpg",
+				Alt:         "Suasana ruang seduh Kedai Rimbun tahun 2022",
+			},
+			{
+				Period:      "2024",
+				Title:       "Rumah Kedua di Sudut Kota",
+				Description: "Tetap memegang cara yang sama: memilih biji lokal, menyeduh dengan teliti, dan menyambut siapa pun sebagai kawan.",
+				Image:       "/static/img/story/story-4.jpg",
+				Alt:         "Kedai Rimbun saat ini bersama para pelanggan",
+			},
 		},
 		Menu: []MenuItem{
 			{"01", "Kopi Susu Kampung", "Espresso house blend, susu segar, dan gula aren pilihan dari lereng Menoreh.", "22K", "Paling Laris", "/static/img/MenuItem/kopsu.jpg"},
