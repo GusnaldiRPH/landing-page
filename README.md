@@ -76,6 +76,7 @@ Data utama berada di struct `Page` pada `main.go` dan dirender oleh template:
 - `MapsEmbed` — URL embed peta.
 - `Email` — tautan `mailto:` untuk footer dan ikon email.
 - `Instagram`, `TikTok`, `Facebook` — tautan media sosial di section kontak (placeholder hingga URL resmi diisi).
+- `Patokan`, `Parkir` — informasi patokan lokasi dan ketersediaan parkir di section kontak.
 
 `MapsEmbed` dan `MapsURL` dibangun dari `Address` agar tidak ada alamat yang di-hardcode di template.
 
@@ -85,8 +86,8 @@ Data utama berada di struct `Page` pada `main.go` dan dirender oleh template:
 - [x] Tahap 2 — CTA WhatsApp di atas, ikon WhatsApp dihapus dari baris sosial, telepon/email clickable.
 - [x] Tahap 3 — status buka/tutup dinamis, data jam 7 hari, endpoint `/api/status`, polling.
 - [x] Tahap 4 — perbaikan kontras, aksesibilitas, dan tooltip ikon sosial.
-- [ ] Tahap 5 — ukuran label, tracking, dan kontras WCAG AA.
-- [ ] Tahap 6 — header scrolled, radius 16px, serta baris Patokan dan Parkir.
+- [x] Tahap 5 — ukuran label, tracking, dan kontras WCAG AA.
+- [x] Tahap 6 — header scrolled, radius 16px, serta baris Patokan dan Parkir.
 
 ## Verifikasi
 

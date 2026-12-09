@@ -115,6 +115,8 @@ type Page struct {
 	Instagram   string
 	TikTok      string
 	Facebook    string
+	Patokan     string
+	Parkir      string
 }
 
 func formatClock(minutes int) string {
@@ -217,6 +219,8 @@ func newPage() Page {
 		Instagram: "https://instagram.com",
 		TikTok:    "https://tiktok.com",
 		Facebook:  "https://facebook.com",
+		Patokan:   "Dekat Tugu Yogyakarta",
+		Parkir:    "Tersedia untuk motor dan mobil",
 	}
 }
 
