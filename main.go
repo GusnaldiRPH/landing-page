@@ -112,6 +112,9 @@ type Page struct {
 	MapsURL     string
 	MapsEmbed   string
 	Email       string
+	Instagram   string
+	TikTok      string
+	Facebook    string
 }
 
 func formatClock(minutes int) string {
@@ -211,6 +214,9 @@ func newPage() Page {
 		MapsURL:   "https://www.google.com/maps/dir/?api=1&destination=" + mapsQuery,
 		MapsEmbed: "https://www.google.com/maps?q=" + mapsQuery + "&z=16&output=embed",
 		Email:     "mailto:halo@kedairimbun.id",
+		Instagram: "https://instagram.com",
+		TikTok:    "https://tiktok.com",
+		Facebook:  "https://facebook.com",
 	}
 }
 
