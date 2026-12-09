@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -67,10 +69,14 @@ type Page struct {
 	Contact     []string
 	WhatsApp    string
 	MapsURL     string
+	MapsEmbed   string
 	Email       string
 }
 
 func newPage() Page {
+	address := []string{"Jl. Melati Kecil No. 18", "Yogyakarta, 55281"}
+	mapsQuery := url.QueryEscape(strings.Join(address, ", "))
+
 	return Page{
 		Title:       "Kedai Rimbun — Secangkir kopi, seribu cerita",
 		Description: "Kedai kopi lokal di Yogyakarta. Kopi Nusantara, percakapan hangat, tanpa terburu-buru.",
@@ -104,12 +110,13 @@ func newPage() Page {
 			{"Dimas A.", "Google", 5, "Aku datang untuk kopi, tapi pulang membawa cerita. Pak Damar sempat bercerita soal biji dari Temanggung, dan itu membuat setiap tegukan terasa lebih berarti. Wajib dicoba."},
 			{"Nadia K.", "Yelp", 5, "Interiornya hangat, lampunya lembut, dan musiknya tidak berisik. Cocok untuk mengobrol panjang atau sekadar menyendiri dengan buku. Kopinya konsisten enak setiap kali datang."},
 		},
-		Address:  []string{"Jl. Melati Kecil No. 18", "Yogyakarta, 55281"},
-		Hours:    []string{"Senin — Minggu", "07.00 — 22.00 WIB"},
-		Contact:  []string{"+62 812 3456 7890", "halo@kedairimbun.id"},
-		WhatsApp: "https://wa.me/6281234567890?text=Halo%20Kedai%20Rimbun",
-		MapsURL:  "https://maps.google.com/?q=Yogyakarta",
-		Email:    "mailto:halo@kedairimbun.id",
+		Address:   address,
+		Hours:     []string{"Senin — Minggu", "07.00 — 22.00 WIB"},
+		Contact:   []string{"+62 812 3456 7890", "halo@kedairimbun.id"},
+		WhatsApp:  "https://wa.me/6281234567890?text=Halo%20Kedai%20Rimbun",
+		MapsURL:   "https://www.google.com/maps/dir/?api=1&destination=" + mapsQuery,
+		MapsEmbed: "https://www.google.com/maps?q=" + mapsQuery + "&z=16&output=embed",
+		Email:     "mailto:halo@kedairimbun.id",
 	}
 }
 
