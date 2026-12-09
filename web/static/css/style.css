@@ -1883,6 +1883,7 @@ body.menu-expand-open {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
+  width: 100%;
   text-align: left;
   opacity: 0;
   visibility: hidden;
@@ -1899,7 +1900,7 @@ body.menu-expand-open {
 }
 
 .review-quote {
-  max-width: 34ch;
+  width: 100%;
   margin: 0;
 }
 
@@ -2022,7 +2023,7 @@ body.menu-expand-open {
 
 @media (min-width: 1024px) {
   .reviews-layout {
-    grid-template-columns: minmax(250px, 0.36fr) minmax(0, 0.64fr);
+    grid-template-columns: minmax(240px, 0.32fr) minmax(0, 0.68fr);
     gap: 0;
     align-items: start;
   }
