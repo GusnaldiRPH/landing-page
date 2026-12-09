@@ -460,7 +460,7 @@ body.menu-open {
 .hero-section {
   position: relative;
   overflow: hidden;
-  min-height: 780px;
+  min-height: clamp(600px, 100svh, 860px);
   background-color: #263127;
 }
 
@@ -1697,7 +1697,7 @@ body.menu-expand-open {
 @media (max-width: 767px) {
   .hero-section,
   .hero-section > div {
-    min-height: 740px;
+    min-height: clamp(600px, 100svh, 760px);
   }
 
   .hero-media__img {
