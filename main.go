@@ -2,7 +2,6 @@ package main
 
 import (
 	"embed"
-	"encoding/json"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -12,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 // Membaca file langsung dari folder proyek (jalankan `go run .` dari folder ini).
@@ -266,29 +267,29 @@ func newPage() Page {
 // ===== Middleware =====
 
 // securityHeaders menambahkan header keamanan dasar ke semua respons.
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		next.ServeHTTP(w, r)
-	})
+func securityHeaders() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Next()
+	}
 }
 
 // logRequests mencatat metode, path, dan lama pemrosesan tiap request.
-func logRequests(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func logRequests() gin.HandlerFunc {
+	return func(c *gin.Context) {
 		mulai := time.Now()
-		next.ServeHTTP(w, r)
-		log.Printf("%s %s (%s)", r.Method, r.URL.Path, time.Since(mulai).Round(time.Microsecond))
-	})
+		c.Next()
+		log.Printf("%s %s (%s)", c.Request.Method, c.Request.URL.Path, time.Since(mulai).Round(time.Microsecond))
+	}
 }
 
 // cacheStatic memberi cache 1 jam untuk file statis (css, js, gambar).
-func cacheStatic(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-		next.ServeHTTP(w, r)
-	})
+func cacheStatic() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "public, max-age=3600")
+		c.Next()
+	}
 }
 
 func main() {
@@ -311,32 +312,35 @@ func main() {
 		log.Fatalf("gagal membuka folder static: %v", err)
 	}
 
-	mux := http.NewServeMux()
+	// Mode release secara default agar aman dan tidak mencetak log debug di produksi.
+	// Bisa dioverride lewat GIN_MODE (debug/test/release).
+	if os.Getenv("GIN_MODE") == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
 
-	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(http.FileServer(http.FS(staticFS)))))
+	router := gin.New()
+	// Tidak memakai proxy tepercaya karena aplikasi tidak butuh ClientIP;
+	// ini mencegah header X-Forwarded-For dipalsukan.
+	_ = router.SetTrustedProxies(nil)
+	router.Use(gin.Recovery(), logRequests(), securityHeaders())
+	router.SetHTMLTemplate(tmpl)
 
-	// "GET /{$}" hanya cocok untuk path "/" persis; path lain jatuh ke 404.
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := tmpl.ExecuteTemplate(w, "index.html", newPage()); err != nil {
-			log.Printf("gagal render: %v", err)
-			http.Error(w, "terjadi kesalahan pada server", http.StatusInternalServerError)
-		}
+	// File statis di-cache 1 jam lewat middleware khusus kelompok rute ini.
+	router.Group("/static", cacheStatic()).StaticFS("/", http.FS(staticFS))
+
+	// Gin mencocokkan "/" secara persis; path lain tetap jatuh ke 404.
+	router.GET("/", func(c *gin.Context) {
+		c.HTML(http.StatusOK, "index.html", newPage())
 	})
 
-	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
+	router.GET("/api/status", func(c *gin.Context) {
 		now := time.Now().In(wib)
-		status := openStatus(now, buildOpeningHours(now))
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		if err := json.NewEncoder(w).Encode(status); err != nil {
-			log.Printf("gagal encode status: %v", err)
-			http.Error(w, "terjadi kesalahan pada server", http.StatusInternalServerError)
-		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, openStatus(now, buildOpeningHours(now)))
 	})
 
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok"))
+	router.GET("/healthz", func(c *gin.Context) {
+		c.String(http.StatusOK, "ok")
 	})
 
 	port := os.Getenv("PORT")
@@ -346,7 +350,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           logRequests(securityHeaders(mux)),
+		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

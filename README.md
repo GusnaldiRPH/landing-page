@@ -13,7 +13,7 @@ Landing page satu halaman untuk Kedai Rimbun, kedai kopi lokal di Yogyakarta. Ha
 
 ## Teknologi
 
-- Go `net/http` + `html/template` + `embed`
+- Go + [Gin](https://gin-gonic.com/) + `html/template` + `embed`
 - Tailwind CSS v4 melalui CDN browser (tanpa build step npm)
 - CSS kustom di `web/static/css/style.css`
 - JavaScript vanilla di `web/static/js/app.js`
@@ -37,6 +37,18 @@ $env:PORT=8090; go run .
 
 Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses build/run.
 
+## Deploy ke Vercel
+
+Proyek sudah disiapkan untuk Go Framework Preset di Vercel:
+
+- `vercel.json` menetapkan `"framework": "go"`.
+- Vercel mendeteksi `go.mod` dan entrypoint `main.go` di root, lalu menjalankan server Go.
+- Server membaca `PORT` dari environment (default `8080`), sesuai kebutuhan Vercel.
+- Template dan aset `web/` di-embed ke binary sehingga tidak bergantung pada file di server.
+- Commit `go.sum` agar dependensi Gin terpasang saat build.
+
+Setelah push, impor repositori di Vercel dan pastikan Framework Preset bernilai **Go**. Vercel membaca versi Go dari direktif `go` di `go.mod`.
+
 ## Rute
 
 | Metode | Path | Keterangan |
@@ -51,7 +63,10 @@ Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses
 ```text
 .
 ├── main.go
+├── main_test.go
 ├── go.mod
+├── go.sum
+├── vercel.json
 ├── README.md
 └── web
     ├── templates
@@ -103,4 +118,6 @@ Unit test berada di `main_test.go`. Pemeriksaan visual dilakukan pada viewport 3
 
 - `landing-page-pkl.exe` ikut ter-track di repository; hati-hati saat menjalankan `go build` karena binary tersebut dapat tertimpa.
 - Cache file statis diatur 1 jam melalui middleware `cacheStatic`.
+- Gin berjalan di mode `release` secara default agar log debug tidak bocor di produksi; set `GIN_MODE=debug` bila ingin log rinci saat pengembangan.
+- `gin.Recovery()` dipakai menggantikan logger bawaan `gin.Default()` karena logging ditangani middleware `logRequests`.
 - Pin peta memakai overlay emas di tengah peta karena marker native Google Maps embed tidak selalu muncul untuk query alamat.
