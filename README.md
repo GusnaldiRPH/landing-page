@@ -1,8 +1,8 @@
-# Kedai Rimbun — Landing Page
+# Kedai Rimbun — Landing Page & Sistem Pemesanan
 
-Landing page satu halaman untuk Kedai Rimbun, kedai kopi lokal di Yogyakarta. Halaman menampilkan cerita kedai, menu, ulasan pelanggan, dan informasi kontak lengkap dengan peta lokasi.
+Landing page satu halaman untuk Kedai Rimbun, kedai kopi lokal di Yogyakarta. Halaman menampilkan cerita kedai, menu, ulasan pelanggan, dan informasi kontak lengkap dengan peta lokasi. Repositori ini juga disiapkan untuk sistem pemesanan internal (kasir, bar, dapur, admin) yang akan dibangun bertahap.
 
-## Fitur
+## Fitur Landing
 
 - Hero dengan animasi masuk dan navigasi yang berubah saat halaman di-scroll.
 - Menu editorial dengan modal detail dan preload gambar.
@@ -37,6 +37,8 @@ $env:PORT=8090; go run .
 
 Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses build/run.
 
+Konfigurasi lain disiapkan di `.env.example` (salin menjadi `.env` bila perlu). Pada tahap ini halaman publik tetap berjalan tanpa `DATABASE_URL`.
+
 ## Deploy ke Vercel
 
 Proyek sudah disiapkan untuk Go Framework Preset di Vercel:
@@ -62,61 +64,52 @@ Setelah push, impor repositori di Vercel dan pastikan Framework Preset bernilai 
 
 ```text
 .
-├── main.go
-├── main_test.go
-├── go.mod
-├── go.sum
+├── main.go                  # entrypoint: rakit router dan jalankan server
+├── main_test.go             # test aset embed/filesystem
+├── go.mod, go.sum
 ├── vercel.json
-├── README.md
+├── .gitignore
+├── .env.example
+├── internal
+│   ├── config               # konfigurasi environment
+│   ├── database             # koneksi PostgreSQL + migrasi
+│   ├── model                # struct data
+│   ├── repository           # query SQL
+│   ├── service              # aturan bisnis
+│   ├── handler              # handler HTTP
+│   ├── middleware           # autentikasi & peran
+│   ├── realtime             # pembaruan layar (polling/SSE)
+│   └── router               # pendaftaran rute
 └── web
     ├── templates
-    │   ├── index.html
-    │   └── partials.html
+    │   ├── layouts/base.html
+    │   ├── partials/partials.html
+    │   ├── public/index.html
+    │   ├── kasir/
+    │   ├── kds/
+    │   └── admin/
     └── static
         ├── css/style.css
         ├── js/app.js
         └── img/
 ```
 
-## Data Halaman
-
-Data utama berada di struct `Page` pada `main.go` dan dirender oleh template:
-
-- `Address` — alamat kedai.
-- `Hours` — daftar jam buka 7 hari (`[]OpeningHour`) beserta penanda `IsToday`.
-- `Status` — status buka/tutup saat ini (`OpenStatus`) untuk badge dan `/api/status`.
-- `Contacts` — nomor telepon dan email dalam bentuk link `tel:`/`mailto:`.
-- `WhatsApp` — tautan WhatsApp.
-- `MapsURL` — tautan rute Google Maps.
-- `MapsEmbed` — URL embed peta.
-- `Email` — tautan `mailto:` untuk footer dan ikon email.
-- `Instagram`, `TikTok`, `Facebook` — tautan media sosial di section kontak (placeholder hingga URL resmi diisi).
-- `Patokan`, `Parkir` — informasi patokan lokasi dan ketersediaan parkir di section kontak.
-
-`MapsEmbed` dan `MapsURL` dibangun dari `Address` agar tidak ada alamat yang di-hardcode di template.
-
-## Status Pengerjaan Section Kontak
-
-- [x] Tahap 1 — peta fokus ke alamat, pin, filter, hover, dan tinggi responsif.
-- [x] Tahap 2 — CTA WhatsApp di atas, ikon WhatsApp dihapus dari baris sosial, telepon/email clickable.
-- [x] Tahap 3 — status buka/tutup dinamis, data jam 7 hari, endpoint `/api/status`, polling.
-- [x] Tahap 4 — perbaikan kontras, aksesibilitas, dan tooltip ikon sosial.
-- [x] Tahap 5 — ukuran label, tracking, dan kontras WCAG AA.
-- [x] Tahap 6 — header scrolled, radius 16px, serta baris Patokan dan Parkir.
+Template di-parse dari seluruh `web/templates/*/*.html`. Handler publik merender template `base`, yang memanggil blok `content` dari `public/index.html` dan partial bersama (`header`, `arrow`, `bean`).
 
 ## Verifikasi
 
 ```bash
-gofmt -l main.go
+gofmt -l .
+go build ./...
 go vet ./...
 go test ./...
 ```
 
-Unit test berada di `main_test.go`. Pemeriksaan visual dilakukan pada viewport 390px dan 1366px.
+Pemeriksaan visual dilakukan pada viewport 390px dan 1366px.
 
 ## Catatan
 
-- `landing-page-pkl.exe` ikut ter-track di repository; hati-hati saat menjalankan `go build` karena binary tersebut dapat tertimpa.
+- `landing-page-pkl.exe` tidak lagi dilacak Git; `.gitignore` mengabaikan `*.exe` dan `.env`.
 - Cache file statis diatur 1 jam melalui middleware `cacheStatic`.
 - Gin berjalan di mode `release` secara default agar log debug tidak bocor di produksi; set `GIN_MODE=debug` bila ingin log rinci saat pengembangan.
 - `gin.Recovery()` dipakai menggantikan logger bawaan `gin.Default()` karena logging ditangani middleware `logRequests`.
