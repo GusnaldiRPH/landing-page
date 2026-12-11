@@ -1,0 +1,18 @@
+# Binary hasil build
+*.exe
+*.test
+*.out
+
+# Environment dan rahasia
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Cakupan test
+coverage.out

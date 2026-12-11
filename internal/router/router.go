@@ -1,0 +1,83 @@
+package router
+
+import (
+	"html/template"
+	"io/fs"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"landing-page-pkl/internal/handler"
+)
+
+// New merakit seluruh rute aplikasi: halaman publik, API status, health check,
+// file statis, dan handler 404. Template dibaca dari filesystem yang diberikan
+// agar tetap memakai aset hasil embed di produksi.
+func New(content fs.FS, staticFS fs.FS) (*gin.Engine, error) {
+	tmpl, err := template.New("root").Funcs(template.FuncMap{
+		"seq": func(n int) []int {
+			out := make([]int, 0, n)
+			for i := 1; i <= n; i++ {
+				out = append(out, i)
+			}
+			return out
+		},
+	}).ParseFS(content, "web/templates/*/*.html")
+	if err != nil {
+		return nil, err
+	}
+
+	router := gin.New()
+	// Tidak memakai proxy tepercaya karena aplikasi tidak butuh ClientIP;
+	// ini mencegah header X-Forwarded-For dipalsukan.
+	_ = router.SetTrustedProxies(nil)
+	router.Use(gin.Recovery(), logRequests(), securityHeaders())
+	router.SetHTMLTemplate(tmpl)
+
+	// File statis di-cache 1 jam lewat middleware khusus kelompok rute ini.
+	router.Group("/static", cacheStatic()).StaticFS("/", http.FS(staticFS))
+
+	public := handler.NewPublicHandler()
+	router.GET("/", public.Index)
+	router.GET("/api/status", public.Status)
+	router.GET("/healthz", healthz)
+
+	// Pertahankan respons 404 bawaan Gin agar perilaku situs tidak berubah.
+	router.NoRoute(func(c *gin.Context) {
+		c.String(http.StatusNotFound, "404 page not found")
+	})
+
+	return router, nil
+}
+
+func healthz(c *gin.Context) {
+	c.String(http.StatusOK, "ok")
+}
+
+// securityHeaders menambahkan header keamanan dasar ke semua respons.
+func securityHeaders() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Next()
+	}
+}
+
+// logRequests mencatat metode, path, dan lama pemrosesan tiap request.
+func logRequests() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		mulai := time.Now()
+		c.Next()
+		log.Printf("%s %s (%s)", c.Request.Method, c.Request.URL.Path, time.Since(mulai).Round(time.Microsecond))
+	}
+}
+
+// cacheStatic memberi cache 1 jam untuk file statis (css, js, gambar).
+func cacheStatic() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "public, max-age=3600")
+		c.Next()
+	}
+}
