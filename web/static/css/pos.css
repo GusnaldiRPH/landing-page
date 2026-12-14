@@ -1087,3 +1087,166 @@
     height: 52px;
   }
 }
+
+/* ---------- Dashboard admin ---------- */
+.adm-toplink {
+  padding: 7px 13px;
+  border-radius: 999px;
+  color: #c8d2c2;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.adm-toplink:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.adm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-tab {
+  padding: 7px 16px;
+  border-radius: 999px;
+  background-color: #e3e6da;
+  color: #4a5347;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.adm-tab.is-active {
+  background-color: var(--pos-ink);
+  color: #fff;
+}
+
+.adm-tab.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.adm-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.adm-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  background-color: #fff;
+  border: 1px solid #e2dccd;
+  border-radius: 16px;
+}
+
+.adm-stat__label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pos-muted);
+}
+
+.adm-stat__value {
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.adm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.adm-card {
+  padding: 18px 20px;
+  background-color: #fff;
+  border: 1px solid #e2dccd;
+  border-radius: 16px;
+}
+
+.adm-card__title {
+  margin-bottom: 10px;
+  font-family: "Newsreader", serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.adm-scroll {
+  overflow-x: auto;
+}
+
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.adm-table th {
+  padding: 8px 10px;
+  border-bottom: 1px dashed #e3dccd;
+  text-align: left;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9a927f;
+  white-space: nowrap;
+}
+
+.adm-table td {
+  padding: 10px;
+  border-bottom: 1px solid #f0eadf;
+  white-space: nowrap;
+}
+
+.adm-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.adm-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-empty {
+  padding: 22px 0 !important;
+  text-align: center;
+  color: var(--pos-muted);
+  white-space: normal !important;
+}
+
+.adm-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background-color: #eef0e8;
+  color: #4a5347;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.adm-badge--dibayar { background-color: #fbe7c8; color: #a05e12; }
+.adm-badge--diproses { background-color: #dbe7f6; color: #2a5a93; }
+.adm-badge--siap { background-color: #d9eddc; color: #2f6b3c; }
+.adm-badge--selesai { background-color: #e5e5e0; color: #5c665b; }
+.adm-badge--dibatalkan { background-color: #f6dcd6; color: #b4432f; }
+
+@media (max-width: 640px) {
+  .adm-toplink {
+    display: none;
+  }
+
+  .adm-stat__value {
+    font-size: 1.4rem;
+  }
+}
