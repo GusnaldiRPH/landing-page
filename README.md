@@ -89,7 +89,7 @@ Setelah database terhubung, `/healthz` mengembalikan `ok db=up`. Bila database d
 
 ## Akun Staf & PIN
 
-Staf masuk lewat layar PIN 6 digit di `/login`. PIN disimpan sebagai hash bcrypt pada kolom `users.pin_hash`; tidak ada lagi kolom password. Setelah PIN cocok, staf diarahkan sesuai peran (`kasir` ke `/kasir`, peran lain ke `/staff`).
+Staf masuk lewat layar PIN 6 digit di `/login`. PIN disimpan sebagai hash bcrypt pada kolom `users.pin_hash`; tidak ada lagi kolom password. Setelah PIN cocok, staf diarahkan sesuai peran (`kasir` ke `/kasir`, `barista` ke `/kds/bar`, `koki` ke `/kds/dapur`, `admin` ke `/staff`).
 
 Seed `002_seed.sql` membuat empat staf demo:
 
@@ -100,7 +100,7 @@ Seed `002_seed.sql` membuat empat staf demo:
 | `333333` | Bagas | barista |
 | `444444` | Sari | koki |
 
-> Tanpa `DATABASE_URL`, aplikasi otomatis memakai staf demo in-memory (PIN sama seperti tabel di atas) agar layar kasir bisa dicoba lokal. Saat database dikonfigurasi, aplikasi memakai tabel `users` sungguhan.
+> Tanpa `DATABASE_URL`, atau bila database lokal tidak dapat dihubungi saat start, aplikasi otomatis memakai staf demo in-memory (PIN sama seperti tabel di atas) agar layar kasir dan KDS bisa dicoba lokal. Saat database terhubung, aplikasi memakai tabel `users` sungguhan.
 
 Ganti PIN demo sebelum dipakai di produksi. Untuk membuat hash PIN baru (jalankan dari root proyek):
 ```powershell
@@ -142,6 +142,32 @@ WHERE username = 'naya';
 
 Jangan pernah menyimpan PIN asli atau hash produksi di repo.
 
+## Layar Kasir & KDS
+
+Alur operasional saat ini:
+
+1. Kasir masuk lewat PIN, membuka `/kasir`, memilih menu (opsional: pilih gula/susu).
+2. Tombol **Kirim ke Barista** membuat pesanan dan **mencatat pembayaran lunas** sekaligus (tunai menghitung kembalian; QRIS dianggap lunas sebesar total).
+3. Item otomatis masuk antrean KDS sesuai stasiun (`bar` atau `dapur`).
+4. Barista/koki membuka `/kds/bar` atau `/kds/dapur`, menekan **Proses** lalu **Siap**. Saat semua item siap, status pesanan menjadi `siap`.
+5. Kasir/admin dapat menandai pesanan `selesai` lewat API.
+
+Catatan tahap ini:
+
+- Menu dan pesanan disimpan **in-memory** (hilang saat server restart), karena database belum dipakai. Saat DB siap, implementasi store tinggal ditukar.
+- Data menu in-memory dan seed `002_seed.sql` sudah disamakan dengan mockup kasir.
+- API JSON memakai sesi staf + token CSRF melalui header `X-CSRF-Token`.
+
+Endpoint JSON (wajib login):
+
+| Metode | Path | Peran |
+| --- | --- | --- |
+| GET | `/api/menu` | kasir, barista, koki, admin |
+| POST | `/api/orders` | kasir, admin |
+| GET | `/api/kds?station=bar\|dapur` | barista, koki, admin |
+| POST | `/api/kds/items/:id/status` | barista, koki, admin |
+| POST | `/api/orders/:id/status` | kasir, admin |
+
 ## Deploy ke Vercel
 
 - `vercel.json` menetapkan `"framework": "go"`.
@@ -161,8 +187,15 @@ Jangan pernah menyimpan PIN asli atau hash produksi di repo.
 | GET | `/login` | Layar login PIN staf |
 | POST | `/login` | Proses PIN dan pemasangan cookie sesi |
 | POST | `/logout` | Hapus cookie sesi dan CSRF |
-| GET | `/staff` | Dashboard staf sementara (peran selain kasir); wajib login |
+| GET | `/staff` | Dashboard staf sementara (admin); wajib login |
 | GET | `/kasir` | Layar kasir; wajib login + peran kasir |
+| GET | `/kds/bar` | Layar barista; wajib login + peran barista/admin |
+| GET | `/kds/dapur` | Layar koki; wajib login + peran koki/admin |
+| GET | `/api/menu` | Menu + opsi + meja (JSON) |
+| POST | `/api/orders` | Buat pesanan + pembayaran + kirim ke KDS |
+| GET | `/api/kds` | Antrean KDS per stasiun |
+| POST | `/api/kds/items/:id/status` | Ubah status item (`diproses`/`siap`) |
+| POST | `/api/orders/:id/status` | Tandai pesanan selesai |
 | GET | `/static/` | File statis (CSS, JS, gambar) |
 
 ## Struktur Proyek
@@ -179,8 +212,8 @@ Jangan pernah menyimpan PIN asli atau hash produksi di repo.
 │   ├── config               # pembacaan environment
 │   ├── database             # pool pgx + migrations/
 │   ├── model                # struct sesuai tabel
-│   ├── repository           # query SQL
-│   ├── service              # aturan bisnis dan token sesi
+│   ├── repository           # query SQL + store in-memory (memory/)
+│   ├── service              # aturan bisnis, POS, dan token sesi
 │   ├── handler              # handler HTTP
 │   ├── middleware           # autentikasi, peran, dan CSRF
 │   ├── realtime             # polling/SSE (tahap berikutnya)
@@ -217,8 +250,8 @@ Pemeriksaan visual landing dilakukan pada viewport 390px dan 1366px.
 
 - `.gitignore` mengabaikan `*.exe`, `.env`, dan file environment lokal.
 - PIN seed adalah nilai demo; ganti sebelum produksi.
-- `/staff` adalah halaman sementara untuk peran selain kasir. `/kasir` sudah tersedia; layar KDS dan admin menyusul.
-- Layar kasir saat ini memakai data menu mock; pengambilan menu/pesanan dari database menyusul.
+- `/staff` adalah halaman sementara untuk admin. `/kasir`, `/kds/bar`, dan `/kds/dapur` sudah tersedia; panel admin menyusul.
+- Menu dan pesanan saat ini disimpan in-memory (mode demo); persistensi ke PostgreSQL menyusul.
 - Sesi disimpan pada cookie bertanda tangan; logout menghapus cookie, tetapi token yang sudah dicuri tetap berlaku sampai kedaluwarsa.
 - `SESSION_SECRET` wajib diganti di produksi; nilainya minimal 32 karakter dan tidak boleh memakai nilai contoh.
 - Cache file statis diatur 1 jam melalui middleware `cacheStatic`.
