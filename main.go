@@ -32,6 +32,9 @@ func loadFS() fs.FS {
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		log.Fatalf("konfigurasi tidak valid: %v", err)
+	}
 
 	content := loadFS()
 
@@ -46,8 +49,8 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	if cfg.IsVercel && cfg.UsesDefaultSessionSecret() {
-		log.Println("PERINGATAN: SESSION_SECRET belum diisi; gunakan nilai acak di Vercel")
+	if cfg.UsesDefaultSessionSecret() {
+		log.Println("PERINGATAN: SESSION_SECRET default dipakai; aman untuk lokal, jangan untuk produksi")
 	}
 
 	db, err := database.Open(context.Background(), cfg.DatabaseURL)
@@ -61,7 +64,7 @@ func main() {
 		log.Println("pool database dibuat; status koneksi dicek di /healthz")
 	}
 
-	engine, err := router.New(content, staticFS, db)
+	engine, err := router.New(content, staticFS, db, cfg)
 	if err != nil {
 		log.Fatalf("gagal merakit router: %v", err)
 	}

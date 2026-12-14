@@ -1,0 +1,59 @@
+{{define "auth_content"}}
+    <main class="flex min-h-screen items-center justify-center px-5 py-12">
+      <section class="w-full max-w-md rounded-[2rem] border border-[#d9d1c2] bg-white/85 p-7 shadow-xl shadow-[#243126]/5 sm:p-10">
+        <div class="mb-8 text-center">
+          <a href="/" class="inline-flex items-center gap-3" aria-label="Kedai Rimbun, kembali ke halaman utama">
+            {{template "bean"}}
+            <span class="font-display text-2xl font-semibold">Kedai Rimbun</span>
+          </a>
+          <h1 class="font-display mt-6 text-3xl font-medium">Masuk Staf</h1>
+          <p class="mt-2 text-sm leading-6 text-[#5c665b]">Gunakan akun yang diberikan admin kedai.</p>
+        </div>
+
+        {{if .Error}}
+        <div role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {{.Error}}
+        </div>
+        {{end}}
+
+        <form method="post" action="/login" class="space-y-5">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}" />
+          <input type="hidden" name="next" value="{{.Next}}" />
+
+          <label for="username" class="block">
+            <span class="mb-2 block text-xs font-bold uppercase tracking-[0.16em] text-[#5c665b]">Username</span>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              value="{{.Username}}"
+              autocomplete="username"
+              required
+              autofocus
+              class="w-full rounded-xl border border-[#cfc6b5] bg-white px-4 py-3 text-base outline-none transition focus:border-[#243126] focus:ring-4 focus:ring-[#243126]/10"
+            />
+          </label>
+
+          <label for="password" class="block">
+            <span class="mb-2 block text-xs font-bold uppercase tracking-[0.16em] text-[#5c665b]">Password</span>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              class="w-full rounded-xl border border-[#cfc6b5] bg-white px-4 py-3 text-base outline-none transition focus:border-[#243126] focus:ring-4 focus:ring-[#243126]/10"
+            />
+          </label>
+
+          <button type="submit" class="w-full rounded-xl bg-[#243126] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#182019] focus:outline-none focus:ring-4 focus:ring-[#243126]/20">
+            Masuk
+          </button>
+        </form>
+
+        <p class="mt-8 text-center text-xs text-[#7a8378]">
+          <a href="/" class="underline decoration-[#c8bda9] underline-offset-4 transition hover:text-[#243126]">Kembali ke halaman utama</a>
+        </p>
+      </section>
+    </main>
+{{end}}

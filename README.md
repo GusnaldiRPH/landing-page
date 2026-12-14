@@ -52,6 +52,20 @@ Buka `http://localhost:8080`. Tanpa `DATABASE_URL`, landing page tetap tampil da
 
 Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses build/run.
 
+## Autentikasi Staf
+
+Halaman internal memakai akun staf di tabel `users` dan cookie sesi bertanda tangan.
+
+- Buka `http://localhost:8080/login` untuk masuk.
+- Setelah login, staf diarahkan ke `/staff`. Halaman ini sementara sampai layar peran dibangun.
+- Peran yang tersedia: `admin`, `kasir`, `barista`, dan `koki`.
+- Cookie sesi `kedai_session` berlaku 8 jam, `HttpOnly`, `SameSite=Lax`, dan `Secure` di produksi.
+- Form login/logout memakai token CSRF double-submit melalui cookie `kedai_csrf`.
+
+Di produksi (`VERCEL` terisi), aplikasi berhenti saat start bila `SESSION_SECRET` masih default/placeholder atau kurang dari 32 karakter. Isi nilai acak panjang melalui Environment Variables Vercel.
+
+Seed admin masih memakai hash placeholder. Ganti hash sebelum mencoba login (lihat bagian Akun Admin Awal).
+
 ## Database dan Migrasi
 
 Siapkan database PostgreSQL kosong (Supabase, Neon, atau lokal). Jalankan migrasi berurutan:
@@ -132,6 +146,10 @@ Jangan pernah menyimpan password asli atau hash produksi di repo.
 | GET | `/` | Halaman utama |
 | GET | `/api/status` | Status buka/tutup kedai dalam format JSON |
 | GET | `/healthz` | Health check aplikasi dan database |
+| GET | `/login` | Form login staf |
+| POST | `/login` | Proses login dan pemasangan cookie sesi |
+| POST | `/logout` | Hapus cookie sesi dan CSRF |
+| GET | `/staff` | Dashboard staf sementara; wajib login |
 | GET | `/static/` | File statis (CSS, JS, gambar) |
 
 ## Struktur Proyek
@@ -148,17 +166,20 @@ Jangan pernah menyimpan password asli atau hash produksi di repo.
 │   ├── config               # pembacaan environment
 │   ├── database             # pool pgx + migrations/
 │   ├── model                # struct sesuai tabel
-│   ├── repository           # query SQL (tahap berikutnya)
-│   ├── service              # aturan bisnis (tahap berikutnya)
+│   ├── repository           # query SQL
+│   ├── service              # aturan bisnis dan token sesi
 │   ├── handler              # handler HTTP
-│   ├── middleware           # autentikasi & peran (tahap berikutnya)
+│   ├── middleware           # autentikasi, peran, dan CSRF
 │   ├── realtime             # polling/SSE (tahap berikutnya)
 │   └── router               # pendaftaran rute
 └── web
     ├── templates
     │   ├── layouts/base.html
+    │   ├── layouts/auth.html
     │   ├── partials/partials.html
     │   ├── public/index.html
+    │   ├── auth/login.html
+    │   ├── auth/staff.html
     │   ├── kasir/
     │   ├── kds/
     │   └── admin/
@@ -183,6 +204,9 @@ Pemeriksaan visual landing dilakukan pada viewport 390px dan 1366px.
 
 - `.gitignore` mengabaikan `*.exe`, `.env`, dan file environment lokal.
 - Hash bcrypt seed adalah placeholder; ganti sebelum login.
+- `/staff` adalah halaman sementara. Layar kasir, KDS, dan admin akan menggantikannya pada tahap berikutnya.
+- Sesi disimpan pada cookie bertanda tangan; logout menghapus cookie, tetapi token yang sudah dicuri tetap berlaku sampai kedaluwarsa.
+- `SESSION_SECRET` wajib diganti di produksi; nilainya minimal 32 karakter dan tidak boleh memakai nilai contoh.
 - Cache file statis diatur 1 jam melalui middleware `cacheStatic`.
 - Gin berjalan di mode `release` secara default; set `GIN_MODE=debug` untuk log rinci saat pengembangan lokal.
 - Uang disimpan sebagai integer rupiah pada kolom `BIGINT`.

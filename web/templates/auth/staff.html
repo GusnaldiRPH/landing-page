@@ -1,0 +1,46 @@
+{{define "staff_content"}}
+    <main class="mx-auto flex min-h-screen w-full max-w-[1040px] flex-col px-5 py-8 sm:px-8 sm:py-12">
+      <header class="flex flex-wrap items-center justify-between gap-4">
+        <a href="/" class="inline-flex items-center gap-3" aria-label="Kedai Rimbun, kembali ke halaman utama">
+          {{template "bean"}}
+          <span class="font-display text-2xl font-semibold">Kedai Rimbun</span>
+        </a>
+
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}" />
+          <button type="submit" class="rounded-xl border border-[#c8bda9] bg-white/70 px-4 py-2 text-sm font-semibold text-[#243126] transition hover:border-[#243126] hover:bg-white">
+            Keluar
+          </button>
+        </form>
+      </header>
+
+      <section class="mt-14">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#7a8378]">Dashboard Staf</p>
+        <h1 class="font-display mt-3 text-4xl font-medium tracking-tight sm:text-5xl">Halo, {{.User.Nama}}.</h1>
+        <p class="mt-4 max-w-xl text-sm leading-6 text-[#5c665b]">
+          Login berhasil. Halaman ini sementara untuk memastikan sesi dan logout berjalan sebelum layar operasional dibangun.
+        </p>
+      </section>
+
+      <section class="mt-10 grid gap-4 sm:grid-cols-2">
+        <div class="rounded-2xl border border-[#d9d1c2] bg-white/70 p-6">
+          <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#7a8378]">Peran</p>
+          <p class="mt-2 text-xl font-semibold">{{.User.Role}}</p>
+        </div>
+        <div class="rounded-2xl border border-[#d9d1c2] bg-white/70 p-6">
+          <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#7a8378]">Status Akun</p>
+          <p class="mt-2 text-xl font-semibold text-emerald-700">Aktif</p>
+        </div>
+      </section>
+
+      <section class="mt-8 rounded-2xl border border-dashed border-[#c8bda9] bg-[#efe8da]/60 p-6">
+        <p class="text-sm leading-6 text-[#5c665b]">
+          Layar <strong class="text-[#243126]">{{.User.Role}}</strong> akan tersedia pada tahap berikutnya. Untuk sekarang, gunakan tombol Keluar untuk mengakhiri sesi.
+        </p>
+      </section>
+
+      <footer class="mt-auto pt-12 text-xs text-[#7a8378]">
+        <a href="/" class="underline decoration-[#c8bda9] underline-offset-4 transition hover:text-[#243126]">Lihat landing page</a>
+      </footer>
+    </main>
+{{end}}

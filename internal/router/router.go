@@ -9,14 +9,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"landing-page-pkl/internal/config"
 	"landing-page-pkl/internal/database"
 	"landing-page-pkl/internal/handler"
+	"landing-page-pkl/internal/middleware"
+	"landing-page-pkl/internal/repository"
+	"landing-page-pkl/internal/service"
 )
 
 // New merakit seluruh rute aplikasi: halaman publik, API status, health check,
-// file statis, dan handler 404. Template dibaca dari filesystem yang diberikan
-// agar tetap memakai aset hasil embed di produksi.
-func New(content fs.FS, staticFS fs.FS, db *database.DB) (*gin.Engine, error) {
+// autentikasi staf, file statis, dan handler 404. Template dibaca dari filesystem
+// yang diberikan agar tetap memakai aset hasil embed di produksi.
+func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gin.Engine, error) {
 	tmpl, err := template.New("root").Funcs(template.FuncMap{
 		"seq": func(n int) []int {
 			out := make([]int, 0, n)
@@ -42,9 +46,21 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB) (*gin.Engine, error) {
 
 	public := handler.NewPublicHandler()
 	api := handler.NewAPIHandler(db)
+
+	userRepo := repository.NewUserRepository(db)
+	authService := service.NewAuthService(userRepo, cfg.SessionSecret)
+	authHandler := handler.NewAuthHandler(authService, cfg.IsVercel)
+
 	router.GET("/", public.Index)
 	router.GET("/api/status", public.Status)
 	router.GET("/healthz", api.Healthz)
+
+	auth := router.Group("/")
+	auth.Use(middleware.CSRF(cfg.IsVercel))
+	auth.GET("/login", authHandler.LoginPage)
+	auth.POST("/login", authHandler.Login)
+	auth.POST("/logout", authHandler.Logout)
+	auth.GET("/staff", middleware.Auth(authService), authHandler.Staff)
 
 	// Pertahankan respons 404 bawaan Gin agar perilaku situs tidak berubah.
 	router.NoRoute(func(c *gin.Context) {
