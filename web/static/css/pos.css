@@ -1250,3 +1250,38 @@
     font-size: 1.4rem;
   }
 }
+
+/* ---------- Kartu menu kasir ---------- */
+.menu-grid .menu-card {
+  min-height: 0;
+  padding: 0;
+  background: #fff;
+  border: 1.5px solid #ddd4c0;
+}
+
+.menu-grid .menu-card:hover {
+  background: #fbf8f1;
+  border-color: #a9b0a0;
+}
+
+/* ---------- Animasi tombol ---------- */
+.menu-add, .send-order, .cat-tab, .pay-option {
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.menu-add:hover, .send-order:hover, .cat-tab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -10px rgba(36, 49, 38, 0.55);
+}
+
+.menu-add:active, .send-order:active, .cat-tab:active, .pay-option:active {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+
+.send-order:disabled {
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
