@@ -28,37 +28,27 @@ func TestLoadDefault(t *testing.T) {
 }
 
 func TestValidateProduksi(t *testing.T) {
+	const dbURL = "postgresql://user:pass@localhost:5432/kedai"
+	const secretOK = "0123456789abcdef0123456789abcdef"
+
 	tests := []struct {
 		name    string
 		secret  string
+		dbURL   string
 		wantErr bool
 	}{
-		{
-			name:    "secret default ditolak",
-			secret:  defaultSessionSecret,
-			wantErr: true,
-		},
-		{
-			name:    "secret placeholder ditolak",
-			secret:  placeholderSessionSecret,
-			wantErr: true,
-		},
-		{
-			name:    "secret terlalu pendek ditolak",
-			secret:  "pendek",
-			wantErr: true,
-		},
-		{
-			name:    "secret acak diterima",
-			secret:  "0123456789abcdef0123456789abcdef",
-			wantErr: false,
-		},
+		{name: "secret default ditolak", secret: defaultSessionSecret, dbURL: dbURL, wantErr: true},
+		{name: "secret placeholder ditolak", secret: placeholderSessionSecret, dbURL: dbURL, wantErr: true},
+		{name: "secret terlalu pendek ditolak", secret: "pendek", dbURL: dbURL, wantErr: true},
+		{name: "database url kosong ditolak", secret: secretOK, dbURL: "", wantErr: true},
+		{name: "konfigurasi lengkap diterima", secret: secretOK, dbURL: dbURL, wantErr: false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := Config{
 				SessionSecret: tt.secret,
+				DatabaseURL:   tt.dbURL,
 				IsVercel:      true,
 			}
 			err := cfg.Validate()

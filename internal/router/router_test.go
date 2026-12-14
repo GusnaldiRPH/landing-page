@@ -35,6 +35,24 @@ func newTestRouter(t *testing.T) *gin.Engine {
 	return r
 }
 
+func TestRouterProduksiTanpaDatabaseDitolak(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	content := os.DirFS("../..")
+	staticFS, err := fs.Sub(content, "web/static")
+	if err != nil {
+		t.Fatalf("gagal membuka folder static: %v", err)
+	}
+
+	cfg := config.Config{
+		SessionSecret: "0123456789abcdef0123456789abcdef",
+		IsVercel:      true,
+	}
+	if _, err := New(content, staticFS, nil, cfg); err == nil {
+		t.Fatal("New() produksi tanpa database = nil, want error")
+	}
+}
+
 func TestRuteLandingDanStatus(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := newTestRouter(t)

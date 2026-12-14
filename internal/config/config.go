@@ -51,6 +51,9 @@ func (c Config) Validate() error {
 	if !c.IsVercel {
 		return nil
 	}
+	if c.DatabaseURL == "" {
+		return fmt.Errorf("DATABASE_URL wajib diisi di produksi")
+	}
 	if c.SessionSecret == defaultSessionSecret || c.SessionSecret == placeholderSessionSecret {
 		return fmt.Errorf("SESSION_SECRET wajib diisi dengan nilai acak di produksi")
 	}

@@ -59,6 +59,11 @@ func main() {
 
 	db, err := database.Open(context.Background(), cfg.DatabaseURL)
 	if err != nil {
+		// Di produksi, database yang rusak harus menghentikan aplikasi,
+		// bukan diam-diam jatuh ke staf demo.
+		if cfg.IsVercel {
+			log.Fatalf("database wajib tersedia di produksi: %v", err)
+		}
 		log.Printf("database dinonaktifkan: %v", err)
 		db = nil
 	} else if db == nil {

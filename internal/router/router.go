@@ -1,6 +1,7 @@
 package router
 
 import (
+	"errors"
 	"html/template"
 	"io/fs"
 	"log"
@@ -52,6 +53,10 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	userRepo := repository.NewUserRepository(db)
 	var userStore service.UserStore = userRepo
 	if db == nil {
+		// Lapis pengaman kedua: staf demo tidak boleh pernah aktif di produksi.
+		if cfg.IsVercel {
+			return nil, errors.New("database wajib tersedia di produksi; staf demo tidak boleh dipakai")
+		}
 		userStore = repository.NewDemoUserRepository()
 		log.Println("database nonaktif: login memakai staf demo in-memory")
 	}
