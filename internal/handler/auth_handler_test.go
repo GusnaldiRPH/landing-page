@@ -35,7 +35,7 @@ func (f *fakeAuthProvider) Authenticate(_ context.Context, _ string) (*model.Use
 	return f.authUser, f.authErr
 }
 
-func newAuthTestRouter(t *testing.T, provider AuthProvider, user *model.User) *gin.Engine {
+func newAuthTestRouter(t *testing.T, provider AuthProvider) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
@@ -65,19 +65,12 @@ func newAuthTestRouter(t *testing.T, provider AuthProvider, user *model.User) *g
 		h.Login(c)
 	})
 	r.POST("/logout", h.Logout)
-	r.GET("/staff", func(c *gin.Context) {
-		if user != nil {
-			c.Set(middleware.ContextUserKey, user)
-		}
-		c.Set(middleware.CSRFContextKey, "test-csrf")
-		h.Staff(c)
-	})
 
 	return r
 }
 
 func TestLoginPage(t *testing.T) {
-	r := newAuthTestRouter(t, &fakeAuthProvider{}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{})
 
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/login", nil))
@@ -95,7 +88,7 @@ func TestLoginPage(t *testing.T) {
 
 func TestLoginPageSudahLogin(t *testing.T) {
 	user := &model.User{ID: 1, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
-	r := newAuthTestRouter(t, &fakeAuthProvider{authUser: user}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{authUser: user})
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: "valid"})
@@ -113,7 +106,7 @@ func TestLoginPageSudahLogin(t *testing.T) {
 func TestLoginSukses(t *testing.T) {
 	user := &model.User{ID: 2, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
 	provider := &fakeAuthProvider{user: user, token: "session-token"}
-	r := newAuthTestRouter(t, provider, nil)
+	r := newAuthTestRouter(t, provider)
 
 	form := url.Values{
 		"pin": {"222222"},
@@ -156,9 +149,9 @@ func TestLoginSukses(t *testing.T) {
 	}
 }
 
-func TestLoginAdminKeStaff(t *testing.T) {
+func TestLoginAdminKeAdmin(t *testing.T) {
 	user := &model.User{ID: 1, Nama: "Admin", Role: model.RoleAdmin, Aktif: true}
-	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"})
 
 	form := url.Values{"pin": {"111111"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
@@ -169,14 +162,14 @@ func TestLoginAdminKeStaff(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", w.Code)
 	}
-	if got := w.Header().Get("Location"); got != "/staff" {
-		t.Errorf("Location = %q, want /staff", got)
+	if got := w.Header().Get("Location"); got != "/admin" {
+		t.Errorf("Location = %q, want /admin", got)
 	}
 }
 
 func TestLoginSuksesNext(t *testing.T) {
 	user := &model.User{ID: 2, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
-	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"})
 
 	form := url.Values{"pin": {"222222"}, "next": {"/kasir?x=1"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
@@ -193,7 +186,7 @@ func TestLoginSuksesNext(t *testing.T) {
 }
 
 func TestLoginGagal(t *testing.T) {
-	r := newAuthTestRouter(t, &fakeAuthProvider{loginErr: service.ErrInvalidCredentials}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{loginErr: service.ErrInvalidCredentials})
 
 	form := url.Values{"pin": {"000000"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
@@ -210,7 +203,7 @@ func TestLoginGagal(t *testing.T) {
 }
 
 func TestLoginDatabaseUnavailable(t *testing.T) {
-	r := newAuthTestRouter(t, &fakeAuthProvider{loginErr: service.ErrAuthUnavailable}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{loginErr: service.ErrAuthUnavailable})
 
 	form := url.Values{"pin": {"222222"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
@@ -228,7 +221,7 @@ func TestLoginDatabaseUnavailable(t *testing.T) {
 
 func TestLoginNextTidakAman(t *testing.T) {
 	user := &model.User{ID: 2, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
-	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"})
 
 	form := url.Values{"pin": {"222222"}, "next": {"//evil.example"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
@@ -244,40 +237,8 @@ func TestLoginNextTidakAman(t *testing.T) {
 	}
 }
 
-func TestStaff(t *testing.T) {
-	user := &model.User{ID: 1, Nama: "Admin Kedai", Role: model.RoleAdmin, Aktif: true}
-	r := newAuthTestRouter(t, &fakeAuthProvider{}, user)
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/staff", nil))
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
-	}
-	body := w.Body.String()
-	for _, want := range []string{"Halo, Admin Kedai.", "admin", "Keluar", "test-csrf"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("body tidak memuat %q", want)
-		}
-	}
-}
-
-func TestStaffTanpaUser(t *testing.T) {
-	r := newAuthTestRouter(t, &fakeAuthProvider{}, nil)
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/staff", nil))
-
-	if w.Code != http.StatusFound {
-		t.Fatalf("status = %d, want 302", w.Code)
-	}
-	if got := w.Header().Get("Location"); got != "/login" {
-		t.Errorf("Location = %q, want /login", got)
-	}
-}
-
 func TestLogout(t *testing.T) {
-	r := newAuthTestRouter(t, &fakeAuthProvider{}, nil)
+	r := newAuthTestRouter(t, &fakeAuthProvider{})
 
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/logout", nil))
@@ -305,9 +266,9 @@ func TestSafeNext(t *testing.T) {
 		want string
 	}{
 		{next: "", want: ""},
-		{next: "/staff", want: "/staff"},
-		{next: "/staff?x=1", want: "/staff?x=1"},
-		{next: "staff", want: ""},
+		{next: "/admin", want: "/admin"},
+		{next: "/admin?x=1", want: "/admin?x=1"},
+		{next: "admin", want: ""},
 		{next: "https://evil.example", want: ""},
 		{next: "//evil.example", want: ""},
 		{next: `/\evil.example`, want: ""},
@@ -332,7 +293,8 @@ func TestHomeForRole(t *testing.T) {
 		{role: model.RoleKasir, want: "/kasir"},
 		{role: model.RoleBarista, want: "/kds/bar"},
 		{role: model.RoleKoki, want: "/kds/dapur"},
-		{role: model.RoleAdmin, want: "/staff"},
+		{role: model.RoleAdmin, want: "/admin"},
+		{role: "tidak-dikenal", want: "/login"},
 	}
 	for _, tt := range tests {
 		if got := homeForRole(tt.role); got != tt.want {

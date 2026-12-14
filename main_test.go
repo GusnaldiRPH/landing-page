@@ -15,7 +15,7 @@ func TestLoadFSMemuatAsetWeb(t *testing.T) {
 		"web/templates/partials/partials.html",
 		"web/templates/public/index.html",
 		"web/templates/auth/login.html",
-		"web/templates/auth/staff.html",
+		"web/templates/admin/admin.html",
 		"web/static/css/style.css",
 		"web/static/js/app.js",
 	}

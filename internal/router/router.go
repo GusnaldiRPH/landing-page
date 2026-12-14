@@ -67,6 +67,7 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	kasirHandler := handler.NewKasirHandler(posService)
 	kdsHandler := handler.NewKDSHandler(posService)
 	posAPI := handler.NewPOSHandler(posService)
+	adminHandler := handler.NewAdminHandler(posService)
 
 	router.GET("/", public.Index)
 	router.GET("/api/status", public.Status)
@@ -77,7 +78,11 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	auth.GET("/login", authHandler.LoginPage)
 	auth.POST("/login", authHandler.Login)
 	auth.POST("/logout", authHandler.Logout)
-	auth.GET("/staff", middleware.Auth(authService), authHandler.Staff)
+
+	// Halaman /staff lama dialihkan ke dashboard admin (untuk bookmark lama).
+	router.GET("/staff", func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, "/admin")
+	})
 
 	// Layar operasional staf: wajib sesi valid + peran tertentu.
 	staff := router.Group("/")
@@ -85,13 +90,15 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	staff.GET("/kasir", middleware.RequireRole(model.RoleKasir), kasirHandler.Index)
 	staff.GET("/kds/bar", middleware.RequireRole(model.RoleBarista, model.RoleAdmin), kdsHandler.Index(model.StationBar))
 	staff.GET("/kds/dapur", middleware.RequireRole(model.RoleKoki, model.RoleAdmin), kdsHandler.Index(model.StationDapur))
+	staff.GET("/admin", middleware.RequireRole(model.RoleAdmin), adminHandler.Index)
 
-	// API JSON untuk layar kasir dan KDS.
+	// API JSON untuk layar kasir, KDS, dan admin.
 	staff.GET("/api/menu", middleware.RequireRole(model.RoleKasir, model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.Menu)
 	staff.POST("/api/orders", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.CreateOrder)
 	staff.GET("/api/kds", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.KDS)
 	staff.POST("/api/kds/items/:id/status", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.UpdateItemStatus)
 	staff.POST("/api/orders/:id/status", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.FinishOrder)
+	staff.GET("/api/admin/summary", middleware.RequireRole(model.RoleAdmin), adminHandler.Summary)
 
 	// Pertahankan respons 404 bawaan Gin agar perilaku situs tidak berubah.
 	router.NoRoute(func(c *gin.Context) {

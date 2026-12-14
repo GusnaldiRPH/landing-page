@@ -107,40 +107,33 @@ func TestRuteAuth(t *testing.T) {
 		t.Error("halaman login tidak memuat judul Masuk kerja")
 	}
 
-	staff := httptest.NewRecorder()
-	r.ServeHTTP(staff, httptest.NewRequest(http.MethodGet, "/staff", nil))
-	if staff.Code != http.StatusFound {
-		t.Fatalf("GET /staff tanpa sesi = %d, want 302", staff.Code)
+	staffLama := httptest.NewRecorder()
+	r.ServeHTTP(staffLama, httptest.NewRequest(http.MethodGet, "/staff", nil))
+	if staffLama.Code != http.StatusMovedPermanently {
+		t.Fatalf("GET /staff = %d, want 301", staffLama.Code)
 	}
-	if got := staff.Header().Get("Location"); got != "/login?next=%2Fstaff" {
-		t.Errorf("redirect /staff = %q, want %q", got, "/login?next=%2Fstaff")
-	}
-
-	kasir := httptest.NewRecorder()
-	r.ServeHTTP(kasir, httptest.NewRequest(http.MethodGet, "/kasir", nil))
-	if kasir.Code != http.StatusFound {
-		t.Fatalf("GET /kasir tanpa sesi = %d, want 302", kasir.Code)
-	}
-	if got := kasir.Header().Get("Location"); got != "/login?next=%2Fkasir" {
-		t.Errorf("redirect /kasir = %q, want %q", got, "/login?next=%2Fkasir")
+	if got := staffLama.Header().Get("Location"); got != "/admin" {
+		t.Errorf("redirect /staff = %q, want /admin", got)
 	}
 
-	for _, path := range []string{"/kds/bar", "/kds/dapur"} {
-		kds := httptest.NewRecorder()
-		r.ServeHTTP(kds, httptest.NewRequest(http.MethodGet, path, nil))
-		if kds.Code != http.StatusFound {
-			t.Fatalf("GET %s tanpa sesi = %d, want 302", path, kds.Code)
+	for _, path := range []string{"/kasir", "/admin", "/kds/bar", "/kds/dapur"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusFound {
+			t.Fatalf("GET %s tanpa sesi = %d, want 302", path, w.Code)
 		}
 		want := "/login?next=" + url.QueryEscape(path)
-		if got := kds.Header().Get("Location"); got != want {
+		if got := w.Header().Get("Location"); got != want {
 			t.Errorf("redirect %s = %q, want %q", path, got, want)
 		}
 	}
 
-	apiMenu := httptest.NewRecorder()
-	r.ServeHTTP(apiMenu, httptest.NewRequest(http.MethodGet, "/api/menu", nil))
-	if apiMenu.Code != http.StatusUnauthorized {
-		t.Fatalf("GET /api/menu tanpa sesi = %d, want 401", apiMenu.Code)
+	for _, path := range []string{"/api/menu", "/api/admin/summary"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("GET %s tanpa sesi = %d, want 401", path, w.Code)
+		}
 	}
 
 	post := httptest.NewRecorder()

@@ -22,7 +22,7 @@ type AuthProvider interface {
 	Authenticate(ctx context.Context, token string) (*model.User, error)
 }
 
-// AuthHandler melayani login PIN, logout, dan dashboard staf sementara.
+// AuthHandler melayani login PIN dan logout.
 type AuthHandler struct {
 	auth     AuthProvider
 	isVercel bool
@@ -37,12 +37,6 @@ type loginPageData struct {
 	Title string
 	Error string
 	Next  string
-	CSRF  string
-}
-
-type staffPageData struct {
-	Title string
-	User  *model.User
 	CSRF  string
 }
 
@@ -111,24 +105,11 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	c.Redirect(http.StatusSeeOther, "/login")
 }
 
-// Staff menampilkan halaman sementara setelah login berhasil.
-func (h *AuthHandler) Staff(c *gin.Context) {
-	user, ok := middleware.UserFromContext(c)
-	if !ok {
-		c.Redirect(http.StatusFound, "/login")
-		return
-	}
-
-	c.HTML(http.StatusOK, "staff", staffPageData{
-		Title: "Dashboard Staf — Kedai Rimbun",
-		User:  user,
-		CSRF:  middleware.CSRFFor(c),
-	})
-}
-
 // homeForRole menentukan halaman awal sesuai peran staf.
 func homeForRole(role string) string {
 	switch role {
+	case model.RoleAdmin:
+		return "/admin"
 	case model.RoleKasir:
 		return "/kasir"
 	case model.RoleBarista:
@@ -136,7 +117,7 @@ func homeForRole(role string) string {
 	case model.RoleKoki:
 		return "/kds/dapur"
 	default:
-		return "/staff"
+		return "/login"
 	}
 }
 
