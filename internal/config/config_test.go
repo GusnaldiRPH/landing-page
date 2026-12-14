@@ -27,6 +27,55 @@ func TestLoadDefault(t *testing.T) {
 	}
 }
 
+func TestValidateProduksi(t *testing.T) {
+	tests := []struct {
+		name    string
+		secret  string
+		wantErr bool
+	}{
+		{
+			name:    "secret default ditolak",
+			secret:  defaultSessionSecret,
+			wantErr: true,
+		},
+		{
+			name:    "secret placeholder ditolak",
+			secret:  placeholderSessionSecret,
+			wantErr: true,
+		},
+		{
+			name:    "secret terlalu pendek ditolak",
+			secret:  "pendek",
+			wantErr: true,
+		},
+		{
+			name:    "secret acak diterima",
+			secret:  "0123456789abcdef0123456789abcdef",
+			wantErr: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := Config{
+				SessionSecret: tt.secret,
+				IsVercel:      true,
+			}
+			err := cfg.Validate()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateLokalMengizinkanDefault(t *testing.T) {
+	cfg := Config{SessionSecret: defaultSessionSecret}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() lokal error = %v, want nil", err)
+	}
+}
+
 func TestLoadFromEnvironment(t *testing.T) {
 	t.Setenv("PORT", "9090")
 	t.Setenv("DATABASE_URL", "postgres://user:pass@localhost:5432/kedai")
