@@ -1,0 +1,36 @@
+{{define "kds_content"}}
+    <div class="kds-shell">
+      <header class="kds-topbar">
+        <div class="kds-brand">
+          <a href="{{if eq .Station "bar"}}/kds/bar{{else}}/kds/dapur{{end}}" class="kds-brand__logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/><path d="M16 9h2.5a2.5 2.5 0 0 1 0 5H16"/><path d="M7 3v2M11 3v2"/></svg>
+          </a>
+          <span class="kds-brand__text">
+            <span class="kds-brand__title">Kedai Rimbun</span>
+            <span class="kds-brand__sub">Layar {{.StationLabel}}</span>
+          </span>
+        </div>
+
+        <div class="kds-meta">
+          <span class="kds-clock" data-clock>--.-- WIB</span>
+          <span class="kds-user">{{.Greeting}}, {{.User.Nama}}</span>
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}" />
+            <button type="submit" class="kds-logout" title="Keluar">Keluar</button>
+          </form>
+        </div>
+      </header>
+
+      <main class="kds-main">
+        <div class="kds-heading">
+          <h1 class="kds-title">Antrean <em>{{.StationLabel}}</em></h1>
+          <p class="kds-sub">Pesanan masuk akan muncul otomatis.</p>
+        </div>
+
+        <div class="kds-board" id="kds-board" aria-live="polite"></div>
+        <p class="kds-empty" id="kds-empty" hidden>Belum ada pesanan di antrean.</p>
+      </main>
+
+      <div class="pos-toast" id="kds-toast" role="status" aria-live="polite"></div>
+    </div>
+{{end}}

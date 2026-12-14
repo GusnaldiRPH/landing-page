@@ -11,20 +11,22 @@ import (
 )
 
 type fakeUserStore struct {
-	byUsername map[string]*model.User
-	byID       map[int64]*model.User
-	err        error
+	users []*model.User
+	byID  map[int64]*model.User
+	err   error
 }
 
-func (f *fakeUserStore) FindByUsername(_ context.Context, username string) (*model.User, error) {
+func (f *fakeUserStore) ListActive(_ context.Context) ([]*model.User, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	user, ok := f.byUsername[username]
-	if !ok {
-		return nil, repository.ErrUserNotFound
+	active := make([]*model.User, 0, len(f.users))
+	for _, user := range f.users {
+		if user.Aktif {
+			active = append(active, user)
+		}
 	}
-	return user, nil
+	return active, nil
 }
 
 func (f *fakeUserStore) FindByID(_ context.Context, id int64) (*model.User, error) {
@@ -38,57 +40,57 @@ func (f *fakeUserStore) FindByID(_ context.Context, id int64) (*model.User, erro
 	return user, nil
 }
 
-func newFakeUserStore(user *model.User) *fakeUserStore {
-	return &fakeUserStore{
-		byUsername: map[string]*model.User{user.Username: user},
-		byID:       map[int64]*model.User{user.ID: user},
+func newFakeUserStore(users ...*model.User) *fakeUserStore {
+	store := &fakeUserStore{users: users, byID: map[int64]*model.User{}}
+	for _, user := range users {
+		store.byID[user.ID] = user
 	}
+	return store
 }
 
-func newTestUser(t *testing.T, password string) *model.User {
+func newTestUser(t *testing.T, pin string) *model.User {
 	t.Helper()
 
-	hash, err := HashPassword(password)
+	hash, err := HashPIN(pin)
 	if err != nil {
-		t.Fatalf("HashPassword error = %v", err)
+		t.Fatalf("HashPIN error = %v", err)
 	}
 	return &model.User{
-		ID:           1,
-		Nama:         "Admin Kedai",
-		Username:     "admin",
-		PasswordHash: hash,
-		Role:         model.RoleAdmin,
-		Aktif:        true,
+		ID:       1,
+		Nama:     "Naya",
+		Username: "naya",
+		PinHash:  hash,
+		Role:     model.RoleKasir,
+		Aktif:    true,
 	}
 }
 
-func TestHashPasswordDanCheckPassword(t *testing.T) {
-	hash, err := HashPassword("rahasia123")
+func TestHashPINDanCheckPIN(t *testing.T) {
+	hash, err := HashPIN("222222")
 	if err != nil {
-		t.Fatalf("HashPassword error = %v", err)
+		t.Fatalf("HashPIN error = %v", err)
 	}
-	if err := CheckPassword("rahasia123", hash); err != nil {
-		t.Fatalf("CheckPassword benar error = %v", err)
+	if err := CheckPIN("222222", hash); err != nil {
+		t.Fatalf("CheckPIN benar error = %v", err)
 	}
-	if err := CheckPassword("salah", hash); err == nil {
-		t.Fatal("CheckPassword salah = nil, want error")
+	if err := CheckPIN("000000", hash); err == nil {
+		t.Fatal("CheckPIN salah = nil, want error")
 	}
 }
 
-func TestLoginDanAuthenticate(t *testing.T) {
-	user := newTestUser(t, "rahasia123")
-	store := newFakeUserStore(user)
-	svc := NewAuthService(store, "secret-test")
+func TestLoginByPINDanAuthenticate(t *testing.T) {
+	user := newTestUser(t, "222222")
+	svc := NewAuthService(newFakeUserStore(user), "secret-test")
 
-	got, token, err := svc.Login(context.Background(), "  admin  ", "rahasia123")
+	got, token, err := svc.LoginByPIN(context.Background(), " 222222 ")
 	if err != nil {
-		t.Fatalf("Login error = %v", err)
+		t.Fatalf("LoginByPIN error = %v", err)
 	}
 	if got == nil || got.ID != user.ID {
-		t.Fatalf("Login user = %+v, want ID %d", got, user.ID)
+		t.Fatalf("LoginByPIN user = %+v, want ID %d", got, user.ID)
 	}
 	if token == "" {
-		t.Fatal("Login token kosong")
+		t.Fatal("LoginByPIN token kosong")
 	}
 
 	authUser, err := svc.Authenticate(context.Background(), token)
@@ -100,65 +102,80 @@ func TestLoginDanAuthenticate(t *testing.T) {
 	}
 }
 
-func TestLoginKredensialDitolak(t *testing.T) {
-	user := newTestUser(t, "rahasia123")
+func TestLoginByPINMenemukanUserYangCocok(t *testing.T) {
+	admin := &model.User{ID: 1, Nama: "Admin", Username: "admin", Role: model.RoleAdmin, Aktif: true}
+	kasir := newTestUser(t, "222222")
+	admin.PinHash, _ = HashPIN("111111")
+	svc := NewAuthService(newFakeUserStore(admin, kasir), "secret-test")
+
+	got, _, err := svc.LoginByPIN(context.Background(), "222222")
+	if err != nil {
+		t.Fatalf("LoginByPIN error = %v", err)
+	}
+	if got.ID != kasir.ID {
+		t.Fatalf("LoginByPIN user ID = %d, want %d", got.ID, kasir.ID)
+	}
+}
+
+func TestLoginByPINDitolak(t *testing.T) {
+	user := newTestUser(t, "222222")
 
 	tests := []struct {
-		name     string
-		username string
-		password string
+		name string
+		pin  string
 	}{
-		{name: "password salah", username: "admin", password: "salah"},
-		{name: "user tidak ada", username: "tidak-ada", password: "rahasia123"},
-		{name: "username kosong", username: "  ", password: "rahasia123"},
-		{name: "password kosong", username: "admin", password: ""},
+		{name: "PIN salah", pin: "000000"},
+		{name: "terlalu pendek", pin: "22222"},
+		{name: "terlalu panjang", pin: "2222222"},
+		{name: "bukan angka", pin: "22a222"},
+		{name: "kosong", pin: ""},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := NewAuthService(newFakeUserStore(user), "secret-test")
-			if _, _, err := svc.Login(context.Background(), tt.username, tt.password); !errors.Is(err, ErrInvalidCredentials) {
-				t.Fatalf("Login error = %v, want ErrInvalidCredentials", err)
+			if _, _, err := svc.LoginByPIN(context.Background(), tt.pin); !errors.Is(err, ErrInvalidCredentials) {
+				t.Fatalf("LoginByPIN error = %v, want ErrInvalidCredentials", err)
 			}
 		})
 	}
 }
 
-func TestLoginUserNonaktif(t *testing.T) {
-	user := newTestUser(t, "rahasia123")
+func TestLoginByPINUserNonaktif(t *testing.T) {
+	user := newTestUser(t, "222222")
 	user.Aktif = false
 	svc := NewAuthService(newFakeUserStore(user), "secret-test")
 
-	if _, _, err := svc.Login(context.Background(), "admin", "rahasia123"); !errors.Is(err, ErrInvalidCredentials) {
-		t.Fatalf("Login error = %v, want ErrInvalidCredentials", err)
+	if _, _, err := svc.LoginByPIN(context.Background(), "222222"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("LoginByPIN error = %v, want ErrInvalidCredentials", err)
 	}
 }
 
-func TestLoginDatabaseUnavailable(t *testing.T) {
+func TestLoginByPINDatabaseUnavailable(t *testing.T) {
 	store := &fakeUserStore{err: repository.ErrDatabaseUnavailable}
 	svc := NewAuthService(store, "secret-test")
 
-	if _, _, err := svc.Login(context.Background(), "admin", "rahasia123"); !errors.Is(err, ErrAuthUnavailable) {
-		t.Fatalf("Login error = %v, want ErrAuthUnavailable", err)
+	if _, _, err := svc.LoginByPIN(context.Background(), "222222"); !errors.Is(err, ErrAuthUnavailable) {
+		t.Fatalf("LoginByPIN error = %v, want ErrAuthUnavailable", err)
 	}
 }
 
 func TestAuthenticateTokenTidakValid(t *testing.T) {
-	user := newTestUser(t, "rahasia123")
+	user := newTestUser(t, "222222")
 	store := newFakeUserStore(user)
 	svc := NewAuthService(store, "secret-test")
 
-	_, token, err := svc.Login(context.Background(), "admin", "rahasia123")
+	_, token, err := svc.LoginByPIN(context.Background(), "222222")
 	if err != nil {
-		t.Fatalf("Login error = %v", err)
+		t.Fatalf("LoginByPIN error = %v", err)
 	}
 
 	otherSvc := NewAuthService(store, "secret-lain")
 	expiredSvc := NewAuthService(store, "secret-test")
 	expiredSvc.ttl = -time.Minute
-	_, expiredToken, err := expiredSvc.Login(context.Background(), "admin", "rahasia123")
+	_, expiredToken, err := expiredSvc.LoginByPIN(context.Background(), "222222")
 	if err != nil {
-		t.Fatalf("Login expired error = %v", err)
+		t.Fatalf("LoginByPIN expired error = %v", err)
 	}
 
 	tests := []struct {
@@ -183,13 +200,13 @@ func TestAuthenticateTokenTidakValid(t *testing.T) {
 }
 
 func TestAuthenticateUserNonaktif(t *testing.T) {
-	user := newTestUser(t, "rahasia123")
+	user := newTestUser(t, "222222")
 	store := newFakeUserStore(user)
 	svc := NewAuthService(store, "secret-test")
 
-	_, token, err := svc.Login(context.Background(), "admin", "rahasia123")
+	_, token, err := svc.LoginByPIN(context.Background(), "222222")
 	if err != nil {
-		t.Fatalf("Login error = %v", err)
+		t.Fatalf("LoginByPIN error = %v", err)
 	}
 
 	user.Aktif = false
@@ -199,13 +216,13 @@ func TestAuthenticateUserNonaktif(t *testing.T) {
 }
 
 func TestAuthenticateUserDihapus(t *testing.T) {
-	user := newTestUser(t, "rahasia123")
+	user := newTestUser(t, "222222")
 	store := newFakeUserStore(user)
 	svc := NewAuthService(store, "secret-test")
 
-	_, token, err := svc.Login(context.Background(), "admin", "rahasia123")
+	_, token, err := svc.LoginByPIN(context.Background(), "222222")
 	if err != nil {
-		t.Fatalf("Login error = %v", err)
+		t.Fatalf("LoginByPIN error = %v", err)
 	}
 
 	delete(store.byID, user.ID)
@@ -215,13 +232,13 @@ func TestAuthenticateUserDihapus(t *testing.T) {
 }
 
 func TestAuthenticateDatabaseUnavailable(t *testing.T) {
-	user := newTestUser(t, "rahasia123")
+	user := newTestUser(t, "222222")
 	store := newFakeUserStore(user)
 	svc := NewAuthService(store, "secret-test")
 
-	_, token, err := svc.Login(context.Background(), "admin", "rahasia123")
+	_, token, err := svc.LoginByPIN(context.Background(), "222222")
 	if err != nil {
-		t.Fatalf("Login error = %v", err)
+		t.Fatalf("LoginByPIN error = %v", err)
 	}
 
 	store.err = repository.ErrDatabaseUnavailable

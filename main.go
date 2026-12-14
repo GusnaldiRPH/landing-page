@@ -31,6 +31,10 @@ func loadFS() fs.FS {
 }
 
 func main() {
+	if err := config.LoadDotEnv(".env"); err != nil {
+		log.Printf("gagal membaca .env: %v", err)
+	}
+
 	cfg := config.Load()
 	if err := cfg.Validate(); err != nil {
 		log.Fatalf("konfigurasi tidak valid: %v", err)
@@ -59,9 +63,26 @@ func main() {
 		db = nil
 	} else if db == nil {
 		log.Println("DATABASE_URL kosong; fitur database dinonaktifkan")
-	} else {
+	} else if cfg.IsVercel {
+		// Di produksi pool dipertahankan; gangguan DB harus terlihat, bukan
+		// diam-diam jatuh ke staf demo.
 		defer db.Close()
 		log.Println("pool database dibuat; status koneksi dicek di /healthz")
+	} else {
+		// Di lokal, cek koneksi sekali agar .env yang belum benar tidak membuat
+		// layar login mati. Bila tak terjangkau, pakai staf demo in-memory.
+		pingCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		pingErr := db.Ping(pingCtx)
+		cancel()
+
+		if pingErr != nil {
+			log.Printf("database lokal tidak dapat dihubungi (%v); memakai staf demo in-memory", pingErr)
+			db.Close()
+			db = nil
+		} else {
+			defer db.Close()
+			log.Println("database lokal terhubung")
+		}
 	}
 
 	engine, err := router.New(content, staticFS, db, cfg)

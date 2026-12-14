@@ -1,0 +1,303 @@
+package memory
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"landing-page-pkl/internal/model"
+)
+
+// Store adalah penyimpanan in-memory untuk menu dan pesanan. Dipakai selama
+// database belum dikonfigurasi; data hilang saat proses berhenti.
+type Store struct {
+	mu         sync.Mutex
+	categories []model.Category
+	items      []model.MenuItemDetail
+	tables     []model.DiningTable
+	orders     []*model.OrderRecord
+	counters   map[string]int
+
+	nextOrderID     int64
+	nextItemID      int64
+	nextOptionRowID int64
+	nextPaymentID   int64
+	nextLogID       int64
+}
+
+// NewStore membuat store in-memory berisi menu demo yang sama dengan layar kasir.
+func NewStore() *Store {
+	store := &Store{counters: map[string]int{}}
+	store.seed()
+	return store
+}
+
+// Menu mengembalikan salinan data menu.
+func (s *Store) Menu(_ context.Context) model.MenuData {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return cloneMenu(model.MenuData{
+		Categories: s.categories,
+		Items:      s.items,
+		Tables:     s.tables,
+	})
+}
+
+// PeekNomor mengembalikan nomor urut berikutnya tanpa menaikkan counter.
+func (s *Store) PeekNomor(_ context.Context, tanggal string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.counters[tanggal] + 1
+}
+
+// NextNomor menaikkan dan mengembalikan nomor urut untuk tanggal tertentu.
+func (s *Store) NextNomor(_ context.Context, tanggal string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.counters[tanggal]++
+	return s.counters[tanggal]
+}
+
+// SaveOrder menyimpan pesanan dan mengisi id yang belum ada.
+func (s *Store) SaveOrder(_ context.Context, rec *model.OrderRecord) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.nextOrderID++
+	rec.Order.ID = s.nextOrderID
+
+	for i := range rec.Lines {
+		s.nextItemID++
+		rec.Lines[i].Item.ID = s.nextItemID
+		rec.Lines[i].Item.OrderID = rec.Order.ID
+		for _, option := range rec.Lines[i].Options {
+			s.nextOptionRowID++
+			option.ID = s.nextOptionRowID
+			option.OrderItemID = rec.Lines[i].Item.ID
+		}
+	}
+
+	if rec.Payment != nil {
+		s.nextPaymentID++
+		rec.Payment.ID = s.nextPaymentID
+		rec.Payment.OrderID = rec.Order.ID
+	}
+
+	for i := range rec.Logs {
+		if rec.Logs[i] == nil {
+			continue
+		}
+		s.nextLogID++
+		rec.Logs[i].ID = s.nextLogID
+		rec.Logs[i].OrderID = rec.Order.ID
+	}
+
+	s.orders = append(s.orders, cloneOrder(rec))
+}
+
+// Orders mengembalikan salinan seluruh pesanan.
+func (s *Store) Orders(_ context.Context) []*model.OrderRecord {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*model.OrderRecord, len(s.orders))
+	for i, rec := range s.orders {
+		out[i] = cloneOrder(rec)
+	}
+	return out
+}
+
+// UpdateItemStatus mengubah status satu item pesanan.
+func (s *Store) UpdateItemStatus(_ context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, rec := range s.orders {
+		for _, line := range rec.Lines {
+			if line.Item.ID != itemID {
+				continue
+			}
+			line.Item.Status = status
+			if status == model.OrderItemStatusDiproses && line.Item.MulaiPada == nil {
+				mulai := at
+				line.Item.MulaiPada = &mulai
+			}
+			if status == model.OrderItemStatusSiap {
+				siap := at
+				line.Item.SiapPada = &siap
+			}
+			return cloneOrder(rec), true
+		}
+	}
+	return nil, false
+}
+
+// UpdateOrderStatus mengubah status pesanan.
+func (s *Store) UpdateOrderStatus(_ context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, rec := range s.orders {
+		if rec.Order.ID != orderID {
+			continue
+		}
+		rec.Order.Status = status
+		switch status {
+		case model.OrderStatusSiap:
+			siap := at
+			rec.Order.SiapPada = &siap
+		case model.OrderStatusSelesai:
+			selesai := at
+			rec.Order.SelesaiPada = &selesai
+		}
+		return cloneOrder(rec), true
+	}
+	return nil, false
+}
+
+// ItemStation mengembalikan stasiun penyiapan sebuah item pesanan.
+func (s *Store) ItemStation(_ context.Context, itemID int64) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, rec := range s.orders {
+		for _, line := range rec.Lines {
+			if line.Item.ID == itemID {
+				return line.Item.Station, true
+			}
+		}
+	}
+	return "", false
+}
+
+func (s *Store) seed() {
+	s.categories = []model.Category{
+		{ID: 1, Nama: "Kopi", Urutan: 1},
+		{ID: 2, Nama: "Non-Kopi", Urutan: 2},
+		{ID: 3, Nama: "Camilan", Urutan: 3},
+	}
+
+	s.tables = []model.DiningTable{
+		{ID: 1, Nomor: "01", Kapasitas: 2},
+		{ID: 2, Nomor: "02", Kapasitas: 4},
+		{ID: 3, Nomor: "03", Kapasitas: 4},
+		{ID: 4, Nomor: "04", Kapasitas: 6},
+	}
+
+	gula := model.OptionGroupDetail{
+		Group: model.OptionGroup{ID: 1, Nama: "Gula", Wajib: true, MaksPilih: 1},
+		Options: []model.Option{
+			{ID: 1, GroupID: 1, Nama: "Tanpa Gula"},
+			{ID: 2, GroupID: 1, Nama: "Kurang Manis"},
+			{ID: 3, GroupID: 1, Nama: "Normal"},
+			{ID: 4, GroupID: 1, Nama: "Manis"},
+		},
+	}
+	susu := model.OptionGroupDetail{
+		Group: model.OptionGroup{ID: 2, Nama: "Susu", Wajib: false, MaksPilih: 1},
+		Options: []model.Option{
+			{ID: 5, GroupID: 2, Nama: "Susu Segar"},
+			{ID: 6, GroupID: 2, Nama: "Susu Oat", TambahanHarga: 5000},
+			{ID: 7, GroupID: 2, Nama: "Susu Almond", TambahanHarga: 5000},
+			{ID: 8, GroupID: 2, Nama: "Tanpa Susu"},
+		},
+	}
+
+	s.items = []model.MenuItemDetail{
+		{
+			Item:   model.MenuItem{ID: 1, CategoryID: 1, Nama: "Kopi Susu Aren", Deskripsi: "Espresso, susu, gula aren", Harga: 18000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/kopsu.jpg"},
+			Groups: []model.OptionGroupDetail{gula, susu},
+		},
+		{
+			Item:   model.MenuItem{ID: 2, CategoryID: 1, Nama: "Americano", Deskripsi: "Espresso, air mineral", Harga: 22000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/Kopi Saring Lereng.jpg"},
+			Groups: []model.OptionGroupDetail{gula, susu},
+		},
+		{
+			Item:   model.MenuItem{ID: 3, CategoryID: 1, Nama: "Pandan Latte", Deskripsi: "Espresso, susu, pandan", Harga: 25000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/latte.jpg"},
+			Groups: []model.OptionGroupDetail{gula, susu},
+		},
+		{
+			Item:   model.MenuItem{ID: 4, CategoryID: 1, Nama: "Kopi Kelapa", Deskripsi: "Espresso, kelapa muda", Harga: 29000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/kopsu.jpg"},
+			Groups: []model.OptionGroupDetail{gula, susu},
+		},
+		{
+			Item:   model.MenuItem{ID: 5, CategoryID: 2, Nama: "Matcha Susu", Deskripsi: "Matcha, susu segar", Harga: 32000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/latte.jpg"},
+			Groups: []model.OptionGroupDetail{susu},
+		},
+		{
+			Item:   model.MenuItem{ID: 6, CategoryID: 2, Nama: "Cokelat Dingin", Deskripsi: "Cokelat, susu segar", Harga: 29000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/latte.jpg"},
+			Groups: []model.OptionGroupDetail{susu},
+		},
+		{
+			Item: model.MenuItem{ID: 7, CategoryID: 3, Nama: "Roti Bakar Srikaya", Deskripsi: "Roti, srikaya, mentega", Harga: 30000, Station: model.StationDapur, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/Martabak.jpg"},
+		},
+		{
+			Item: model.MenuItem{ID: 8, CategoryID: 3, Nama: "Pisang Kayu Manis", Deskripsi: "Pisang, kayu manis", Harga: 20000, Station: model.StationDapur, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/pisang goreng.jpg"},
+		},
+	}
+}
+
+func cloneMenu(in model.MenuData) model.MenuData {
+	out := model.MenuData{
+		Categories: append([]model.Category(nil), in.Categories...),
+		Tables:     append([]model.DiningTable(nil), in.Tables...),
+		Items:      make([]model.MenuItemDetail, len(in.Items)),
+	}
+	for i, item := range in.Items {
+		cloned := model.MenuItemDetail{
+			Item:   item.Item,
+			Groups: make([]model.OptionGroupDetail, len(item.Groups)),
+		}
+		for j, group := range item.Groups {
+			cloned.Groups[j] = model.OptionGroupDetail{
+				Group:   group.Group,
+				Options: append([]model.Option(nil), group.Options...),
+			}
+		}
+		out.Items[i] = cloned
+	}
+	return out
+}
+
+func cloneOrder(in *model.OrderRecord) *model.OrderRecord {
+	if in == nil {
+		return nil
+	}
+
+	out := &model.OrderRecord{}
+
+	if in.Order != nil {
+		order := *in.Order
+		out.Order = &order
+	}
+
+	out.Lines = make([]model.OrderLine, len(in.Lines))
+	for i, line := range in.Lines {
+		cloned := model.OrderLine{Options: make([]*model.OrderItemOption, len(line.Options))}
+		if line.Item != nil {
+			item := *line.Item
+			cloned.Item = &item
+		}
+		for j, option := range line.Options {
+			if option != nil {
+				op := *option
+				cloned.Options[j] = &op
+			}
+		}
+		out.Lines[i] = cloned
+	}
+
+	if in.Payment != nil {
+		payment := *in.Payment
+		out.Payment = &payment
+	}
+
+	out.Logs = make([]*model.OrderStatusLog, len(in.Logs))
+	for i, entry := range in.Logs {
+		if entry != nil {
+			log := *entry
+			out.Logs[i] = &log
+		}
+	}
+
+	return out
+}

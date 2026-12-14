@@ -13,7 +13,9 @@ import (
 	"landing-page-pkl/internal/database"
 	"landing-page-pkl/internal/handler"
 	"landing-page-pkl/internal/middleware"
+	"landing-page-pkl/internal/model"
 	"landing-page-pkl/internal/repository"
+	"landing-page-pkl/internal/repository/memory"
 	"landing-page-pkl/internal/service"
 )
 
@@ -48,8 +50,18 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	api := handler.NewAPIHandler(db)
 
 	userRepo := repository.NewUserRepository(db)
-	authService := service.NewAuthService(userRepo, cfg.SessionSecret)
+	var userStore service.UserStore = userRepo
+	if db == nil {
+		userStore = repository.NewDemoUserRepository()
+		log.Println("database nonaktif: login memakai staf demo in-memory")
+	}
+	authService := service.NewAuthService(userStore, cfg.SessionSecret)
 	authHandler := handler.NewAuthHandler(authService, cfg.IsVercel)
+
+	posService := service.NewPOSService(memory.NewStore())
+	kasirHandler := handler.NewKasirHandler(posService)
+	kdsHandler := handler.NewKDSHandler(posService)
+	posAPI := handler.NewPOSHandler(posService)
 
 	router.GET("/", public.Index)
 	router.GET("/api/status", public.Status)
@@ -61,6 +73,20 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	auth.POST("/login", authHandler.Login)
 	auth.POST("/logout", authHandler.Logout)
 	auth.GET("/staff", middleware.Auth(authService), authHandler.Staff)
+
+	// Layar operasional staf: wajib sesi valid + peran tertentu.
+	staff := router.Group("/")
+	staff.Use(middleware.CSRF(cfg.IsVercel), middleware.Auth(authService))
+	staff.GET("/kasir", middleware.RequireRole(model.RoleKasir), kasirHandler.Index)
+	staff.GET("/kds/bar", middleware.RequireRole(model.RoleBarista, model.RoleAdmin), kdsHandler.Index(model.StationBar))
+	staff.GET("/kds/dapur", middleware.RequireRole(model.RoleKoki, model.RoleAdmin), kdsHandler.Index(model.StationDapur))
+
+	// API JSON untuk layar kasir dan KDS.
+	staff.GET("/api/menu", middleware.RequireRole(model.RoleKasir, model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.Menu)
+	staff.POST("/api/orders", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.CreateOrder)
+	staff.GET("/api/kds", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.KDS)
+	staff.POST("/api/kds/items/:id/status", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.UpdateItemStatus)
+	staff.POST("/api/orders/:id/status", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.FinishOrder)
 
 	// Pertahankan respons 404 bawaan Gin agar perilaku situs tidak berubah.
 	router.NoRoute(func(c *gin.Context) {

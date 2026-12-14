@@ -10,10 +10,10 @@ const (
 
 // User mewakili akun staf kedai.
 type User struct {
-	ID           int64
-	Nama         string
-	Username     string
-	PasswordHash string
-	Role         string
-	Aktif        bool
+	ID       int64
+	Nama     string
+	Username string
+	PinHash  string
+	Role     string
+	Aktif    bool
 }

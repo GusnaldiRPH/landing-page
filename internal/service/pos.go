@@ -1,0 +1,421 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"landing-page-pkl/internal/model"
+)
+
+// Kesalahan aturan bisnis layar kasir.
+var (
+	ErrKeranjangKosong      = errors.New("keranjang kosong")
+	ErrJumlahTidakValid     = errors.New("jumlah item tidak valid")
+	ErrMenuTidakTersedia    = errors.New("menu tidak tersedia")
+	ErrOpsiWajib            = errors.New("opsi wajib belum dipilih")
+	ErrOpsiTidakValid       = errors.New("opsi tidak valid")
+	ErrMetodeTidakValid     = errors.New("metode pembayaran tidak valid")
+	ErrPembayaranTidakCukup = errors.New("uang diterima kurang dari total")
+	ErrStasiunTidakValid    = errors.New("stasiun tidak valid")
+	ErrStatusTidakValid     = errors.New("status tidak valid")
+	ErrItemTidakDitemukan   = errors.New("item pesanan tidak ditemukan")
+	ErrOrderTidakDitemukan  = errors.New("pesanan tidak ditemukan")
+)
+
+var wib = time.FixedZone("WIB", 7*60*60)
+
+// POSStore adalah penyimpanan menu dan pesanan yang dibutuhkan layanan kasir.
+type POSStore interface {
+	Menu(ctx context.Context) model.MenuData
+	PeekNomor(ctx context.Context, tanggal string) int
+	NextNomor(ctx context.Context, tanggal string) int
+	SaveOrder(ctx context.Context, rec *model.OrderRecord)
+	Orders(ctx context.Context) []*model.OrderRecord
+	UpdateItemStatus(ctx context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool)
+	UpdateOrderStatus(ctx context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool)
+	ItemStation(ctx context.Context, itemID int64) (string, bool)
+}
+
+// POSService mengatur pembuatan pesanan, pembayaran, dan antrean KDS.
+type POSService struct {
+	store POSStore
+}
+
+// NewPOSService membuat layanan kasir dengan store yang diberikan.
+func NewPOSService(store POSStore) *POSService {
+	return &POSService{store: store}
+}
+
+// CreateOrderItemInput adalah satu baris keranjang dari klien.
+type CreateOrderItemInput struct {
+	MenuItemID int64   `json:"menu_item_id"`
+	Qty        int     `json:"qty"`
+	Catatan    string  `json:"catatan"`
+	OptionIDs  []int64 `json:"option_ids"`
+}
+
+// CreateOrderInput adalah permintaan pembuatan pesanan dari layar kasir.
+type CreateOrderInput struct {
+	Tipe          string                 `json:"tipe"`
+	TableID       *int64                 `json:"table_id"`
+	NamaPelanggan string                 `json:"nama_pelanggan"`
+	Catatan       string                 `json:"catatan"`
+	Metode        string                 `json:"metode"`
+	Diterima      int64                  `json:"diterima"`
+	Referensi     string                 `json:"referensi"`
+	Items         []CreateOrderItemInput `json:"items"`
+}
+
+// CreateOrderResult adalah ringkasan pesanan yang berhasil dibuat.
+type CreateOrderResult struct {
+	OrderID    int64  `json:"order_id"`
+	NomorUrut  int    `json:"nomor_urut"`
+	NomorLabel string `json:"nomor_label"`
+	Subtotal   int64  `json:"subtotal"`
+	Pajak      int64  `json:"pajak"`
+	Diskon     int64  `json:"diskon"`
+	Total      int64  `json:"total"`
+	Kembalian  int64  `json:"kembalian"`
+	Metode     string `json:"metode"`
+	Status     string `json:"status"`
+}
+
+// KDSItem adalah satu item yang harus disiapkan di stasiun.
+type KDSItem struct {
+	ID      int64    `json:"id"`
+	Nama    string   `json:"nama"`
+	Qty     int      `json:"qty"`
+	Catatan string   `json:"catatan"`
+	Station string   `json:"station"`
+	Status  string   `json:"status"`
+	Opsi    []string `json:"opsi"`
+}
+
+// KDSOrder adalah tiket pesanan untuk layar barista/koki.
+type KDSOrder struct {
+	OrderID       int64     `json:"order_id"`
+	NomorLabel    string    `json:"nomor_label"`
+	NamaPelanggan string    `json:"nama_pelanggan"`
+	Tipe          string    `json:"tipe"`
+	Status        string    `json:"status"`
+	DibuatPada    time.Time `json:"dibuat_pada"`
+	Items         []KDSItem `json:"items"`
+}
+
+// Menu mengembalikan data menu untuk kasir.
+func (s *POSService) Menu(ctx context.Context) (model.MenuData, error) {
+	return s.store.Menu(ctx), nil
+}
+
+// NextLabel mengembalikan label pesanan berikutnya untuk pratinjau.
+func (s *POSService) NextLabel(ctx context.Context, now time.Time) string {
+	return labelNomor(s.store.PeekNomor(ctx, tanggalKey(now)))
+}
+
+// CreateOrder membuat pesanan, mencatat pembayaran lunas, dan mengirim item ke KDS.
+func (s *POSService) CreateOrder(ctx context.Context, in CreateOrderInput, kasirID int64) (*CreateOrderResult, error) {
+	if len(in.Items) == 0 {
+		return nil, ErrKeranjangKosong
+	}
+
+	now := time.Now().In(wib)
+	menu := s.store.Menu(ctx)
+	itemByID := make(map[int64]model.MenuItemDetail, len(menu.Items))
+	for _, detail := range menu.Items {
+		itemByID[detail.Item.ID] = detail
+	}
+
+	subtotal := int64(0)
+	lines := make([]model.OrderLine, 0, len(in.Items))
+
+	for _, input := range in.Items {
+		if input.Qty <= 0 {
+			return nil, ErrJumlahTidakValid
+		}
+
+		detail, ok := itemByID[input.MenuItemID]
+		if !ok || !detail.Item.Tersedia || !detail.Item.Aktif {
+			return nil, ErrMenuTidakTersedia
+		}
+
+		selected, err := pilihOpsi(detail, input.OptionIDs)
+		if err != nil {
+			return nil, err
+		}
+
+		line := model.OrderLine{
+			Item: &model.OrderItem{
+				MenuItemID:    detail.Item.ID,
+				NamaSnapshot:  detail.Item.Nama,
+				HargaSnapshot: detail.Item.Harga,
+				Qty:           input.Qty,
+				Catatan:       strings.TrimSpace(input.Catatan),
+				Station:       detail.Item.Station,
+				Status:        model.OrderItemStatusAntri,
+			},
+			Options: selected,
+		}
+		subtotal += line.HargaSatuan() * int64(line.Item.Qty)
+		lines = append(lines, line)
+	}
+
+	metode, diterima, kembalian, err := hitungPembayaran(in.Metode, subtotal, in.Diterima)
+	if err != nil {
+		return nil, err
+	}
+
+	tipe := strings.TrimSpace(in.Tipe)
+	if tipe == "" {
+		tipe = model.OrderTypeDineIn
+	}
+	if tipe != model.OrderTypeDineIn && tipe != model.OrderTypeTakeAway {
+		tipe = model.OrderTypeDineIn
+	}
+
+	nomor := s.store.NextNomor(ctx, tanggalKey(now))
+	dibayar := now
+	kembalianCopy := kembalian
+	result := &CreateOrderResult{
+		NomorUrut:  nomor,
+		NomorLabel: labelNomor(nomor),
+		Subtotal:   subtotal,
+		Total:      subtotal,
+		Kembalian:  kembalianCopy,
+		Metode:     metode,
+		Status:     model.OrderStatusDibayar,
+	}
+
+	rec := &model.OrderRecord{
+		Order: &model.Order{
+			Tanggal:       now,
+			NomorUrut:     nomor,
+			NomorLabel:    result.NomorLabel,
+			Tipe:          tipe,
+			TableID:       in.TableID,
+			KasirID:       kasirID,
+			NamaPelanggan: strings.TrimSpace(in.NamaPelanggan),
+			Status:        model.OrderStatusDibayar,
+			Subtotal:      subtotal,
+			Total:         subtotal,
+			Catatan:       strings.TrimSpace(in.Catatan),
+			DibuatPada:    now,
+			DibayarPada:   &dibayar,
+		},
+		Lines: lines,
+		Payment: &model.Payment{
+			Metode:      metode,
+			Jumlah:      subtotal,
+			Diterima:    diterima,
+			Kembalian:   kembalian,
+			Status:      model.PaymentStatusLunas,
+			Referensi:   strings.TrimSpace(in.Referensi),
+			DibayarPada: &dibayar,
+		},
+		Logs: []*model.OrderStatusLog{
+			{
+				KeStatus: model.OrderStatusDibayar,
+				UserID:   &kasirID,
+				Waktu:    now,
+			},
+		},
+	}
+
+	s.store.SaveOrder(ctx, rec)
+	result.OrderID = rec.Order.ID
+	return result, nil
+}
+
+// ItemStation mengembalikan stasiun penyiapan sebuah item pesanan.
+func (s *POSService) ItemStation(ctx context.Context, itemID int64) (string, bool) {
+	return s.store.ItemStation(ctx, itemID)
+}
+
+// KDS mengembalikan antrean item yang belum siap untuk stasiun tertentu.
+func (s *POSService) KDS(ctx context.Context, station string) ([]KDSOrder, error) {
+	if station != model.StationBar && station != model.StationDapur {
+		return nil, ErrStasiunTidakValid
+	}
+
+	orders := s.store.Orders(ctx)
+	out := make([]KDSOrder, 0)
+	for _, rec := range orders {
+		if rec.Order.Status == model.OrderStatusSelesai || rec.Order.Status == model.OrderStatusDibatalkan {
+			continue
+		}
+
+		items := make([]KDSItem, 0)
+		for _, line := range rec.Lines {
+			if line.Item.Station != station || line.Item.Status == model.OrderItemStatusSiap {
+				continue
+			}
+			items = append(items, kdsItem(line))
+		}
+		if len(items) == 0 {
+			continue
+		}
+		out = append(out, kdsOrder(rec, items))
+	}
+
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].DibuatPada.Equal(out[j].DibuatPada) {
+			return out[i].NomorLabel < out[j].NomorLabel
+		}
+		return out[i].DibuatPada.Before(out[j].DibuatPada)
+	})
+	return out, nil
+}
+
+// UpdateItemStatus memproses item di KDS. Pesanan otomatis menjadi siap bila
+// seluruh itemnya sudah siap.
+func (s *POSService) UpdateItemStatus(ctx context.Context, itemID int64, status string) (*KDSOrder, error) {
+	if status != model.OrderItemStatusDiproses && status != model.OrderItemStatusSiap {
+		return nil, ErrStatusTidakValid
+	}
+
+	now := time.Now().In(wib)
+	rec, ok := s.store.UpdateItemStatus(ctx, itemID, status, now)
+	if !ok {
+		return nil, ErrItemTidakDitemukan
+	}
+
+	if semuaSiap(rec) && rec.Order.Status != model.OrderStatusSiap && rec.Order.Status != model.OrderStatusSelesai {
+		if updated, found := s.store.UpdateOrderStatus(ctx, rec.Order.ID, model.OrderStatusSiap, now); found {
+			rec = updated
+		}
+	}
+
+	items := make([]KDSItem, 0, len(rec.Lines))
+	for _, line := range rec.Lines {
+		items = append(items, kdsItem(line))
+	}
+	order := kdsOrder(rec, items)
+	return &order, nil
+}
+
+// FinishOrder menandai pesanan yang sudah siap sebagai selesai.
+func (s *POSService) FinishOrder(ctx context.Context, orderID int64) (*KDSOrder, error) {
+	var target *model.OrderRecord
+	for _, rec := range s.store.Orders(ctx) {
+		if rec.Order.ID == orderID {
+			target = rec
+			break
+		}
+	}
+	if target == nil {
+		return nil, ErrOrderTidakDitemukan
+	}
+	if target.Order.Status != model.OrderStatusSiap {
+		return nil, ErrStatusTidakValid
+	}
+
+	rec, ok := s.store.UpdateOrderStatus(ctx, orderID, model.OrderStatusSelesai, time.Now().In(wib))
+	if !ok {
+		return nil, ErrOrderTidakDitemukan
+	}
+
+	items := make([]KDSItem, 0, len(rec.Lines))
+	for _, line := range rec.Lines {
+		items = append(items, kdsItem(line))
+	}
+	order := kdsOrder(rec, items)
+	return &order, nil
+}
+
+func pilihOpsi(detail model.MenuItemDetail, optionIDs []int64) ([]*model.OrderItemOption, error) {
+	type opsiGrup struct {
+		option model.Option
+		group  model.OptionGroup
+	}
+
+	allowed := make(map[int64]opsiGrup)
+	for _, group := range detail.Groups {
+		for _, option := range group.Options {
+			allowed[option.ID] = opsiGrup{option: option, group: group.Group}
+		}
+	}
+
+	terpilih := make(map[int64]bool)
+	perGrup := make(map[int64]int)
+	selected := make([]*model.OrderItemOption, 0, len(optionIDs))
+
+	for _, id := range optionIDs {
+		if terpilih[id] {
+			continue
+		}
+		entry, ok := allowed[id]
+		if !ok {
+			return nil, ErrOpsiTidakValid
+		}
+		terpilih[id] = true
+		perGrup[entry.group.ID]++
+		selected = append(selected, &model.OrderItemOption{
+			OptionID:         entry.option.ID,
+			NamaSnapshot:     entry.option.Nama,
+			TambahanSnapshot: entry.option.TambahanHarga,
+		})
+	}
+
+	for _, group := range detail.Groups {
+		jumlah := perGrup[group.Group.ID]
+		if group.Group.Wajib && jumlah == 0 {
+			return nil, ErrOpsiWajib
+		}
+		if group.Group.MaksPilih > 0 && jumlah > group.Group.MaksPilih {
+			return nil, ErrOpsiTidakValid
+		}
+	}
+
+	return selected, nil
+}
+
+func semuaSiap(rec *model.OrderRecord) bool {
+	if len(rec.Lines) == 0 {
+		return false
+	}
+	for _, line := range rec.Lines {
+		if line.Item.Status != model.OrderItemStatusSiap {
+			return false
+		}
+	}
+	return true
+}
+
+func kdsItem(line model.OrderLine) KDSItem {
+	opsi := make([]string, 0, len(line.Options))
+	for _, option := range line.Options {
+		opsi = append(opsi, option.NamaSnapshot)
+	}
+	return KDSItem{
+		ID:      line.Item.ID,
+		Nama:    line.Item.NamaSnapshot,
+		Qty:     line.Item.Qty,
+		Catatan: line.Item.Catatan,
+		Station: line.Item.Station,
+		Status:  line.Item.Status,
+		Opsi:    opsi,
+	}
+}
+
+func kdsOrder(rec *model.OrderRecord, items []KDSItem) KDSOrder {
+	return KDSOrder{
+		OrderID:       rec.Order.ID,
+		NomorLabel:    rec.Order.NomorLabel,
+		NamaPelanggan: rec.Order.NamaPelanggan,
+		Tipe:          rec.Order.Tipe,
+		Status:        rec.Order.Status,
+		DibuatPada:    rec.Order.DibuatPada,
+		Items:         items,
+	}
+}
+
+func labelNomor(nomor int) string {
+	return fmt.Sprintf("KSR-%03d", nomor)
+}
+
+func tanggalKey(t time.Time) string {
+	return t.In(wib).Format("2006-01-02")
+}

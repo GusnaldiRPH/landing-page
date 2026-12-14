@@ -18,11 +18,11 @@ import (
 
 // AuthProvider adalah bagian AuthService yang dibutuhkan handler.
 type AuthProvider interface {
-	Login(ctx context.Context, username, password string) (*model.User, string, error)
+	LoginByPIN(ctx context.Context, pin string) (*model.User, string, error)
 	Authenticate(ctx context.Context, token string) (*model.User, error)
 }
 
-// AuthHandler melayani login, logout, dan dashboard staf sementara.
+// AuthHandler melayani login PIN, logout, dan dashboard staf sementara.
 type AuthHandler struct {
 	auth     AuthProvider
 	isVercel bool
@@ -34,11 +34,10 @@ func NewAuthHandler(auth AuthProvider, isVercel bool) *AuthHandler {
 }
 
 type loginPageData struct {
-	Title    string
-	Error    string
-	Username string
-	Next     string
-	CSRF     string
+	Title string
+	Error string
+	Next  string
+	CSRF  string
 }
 
 type staffPageData struct {
@@ -47,33 +46,32 @@ type staffPageData struct {
 	CSRF  string
 }
 
-// LoginPage menampilkan form login. User yang sudah punya sesi valid langsung
-// diarahkan ke dashboard.
+// LoginPage menampilkan keypad PIN. Staf yang sudah punya sesi valid langsung
+// diarahkan ke halaman sesuai perannya.
 func (h *AuthHandler) LoginPage(c *gin.Context) {
 	if token, err := c.Cookie(middleware.SessionCookieName); err == nil && token != "" {
-		if _, err := h.auth.Authenticate(c.Request.Context(), token); err == nil {
-			c.Redirect(http.StatusFound, "/staff")
+		if user, err := h.auth.Authenticate(c.Request.Context(), token); err == nil {
+			c.Redirect(http.StatusFound, homeForRole(user.Role))
 			return
 		}
 	}
 
 	c.HTML(http.StatusOK, "login", loginPageData{
-		Title: "Masuk Staf — Kedai Rimbun",
+		Title: "Masuk Kerja — Kedai Rimbun",
 		Next:  safeNext(c.Query("next")),
 		CSRF:  middleware.CSRFFor(c),
 	})
 }
 
-// Login memproses kredensial dan memasang cookie sesi.
+// Login memproses PIN dan memasang cookie sesi.
 func (h *AuthHandler) Login(c *gin.Context) {
-	username := strings.TrimSpace(c.PostForm("username"))
-	password := c.PostForm("password")
+	pin := strings.TrimSpace(c.PostForm("pin"))
 	next := safeNext(c.PostForm("next"))
 
-	_, token, err := h.auth.Login(c.Request.Context(), username, password)
+	user, token, err := h.auth.LoginByPIN(c.Request.Context(), pin)
 	if err != nil {
 		status := http.StatusUnauthorized
-		message := "Username atau password salah."
+		message := "PIN salah, coba lagi."
 
 		switch {
 		case errors.Is(err, service.ErrAuthUnavailable):
@@ -88,11 +86,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		}
 
 		c.HTML(status, "login", loginPageData{
-			Title:    "Masuk Staf — Kedai Rimbun",
-			Error:    message,
-			Username: username,
-			Next:     next,
-			CSRF:     middleware.CSRFFor(c),
+			Title: "Masuk Kerja — Kedai Rimbun",
+			Error: message,
+			Next:  next,
+			CSRF:  middleware.CSRFFor(c),
 		})
 		return
 	}
@@ -102,7 +99,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	target := next
 	if target == "" {
-		target = "/staff"
+		target = homeForRole(user.Role)
 	}
 	c.Redirect(http.StatusSeeOther, target)
 }
@@ -127,6 +124,20 @@ func (h *AuthHandler) Staff(c *gin.Context) {
 		User:  user,
 		CSRF:  middleware.CSRFFor(c),
 	})
+}
+
+// homeForRole menentukan halaman awal sesuai peran staf.
+func homeForRole(role string) string {
+	switch role {
+	case model.RoleKasir:
+		return "/kasir"
+	case model.RoleBarista:
+		return "/kds/bar"
+	case model.RoleKoki:
+		return "/kds/dapur"
+	default:
+		return "/staff"
+	}
 }
 
 func (h *AuthHandler) setSessionCookie(c *gin.Context, token string) {

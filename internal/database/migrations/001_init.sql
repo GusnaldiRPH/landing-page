@@ -8,7 +8,7 @@ CREATE TABLE users (
     id BIGSERIAL PRIMARY KEY,
     nama TEXT NOT NULL,
     username TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('admin', 'kasir', 'barista', 'koki')),
     aktif BOOLEAN NOT NULL DEFAULT TRUE
 );

@@ -18,6 +18,7 @@ const (
 	CSRFContextKey = "csrf_token"
 
 	csrfFormKey      = "csrf_token"
+	csrfHeaderName   = "X-CSRF-Token"
 	csrfTokenBytes   = 32
 	csrfCookieMaxAge = 8 * 60 * 60
 )
@@ -56,6 +57,9 @@ func CSRF(isVercel bool) gin.HandlerFunc {
 		}
 
 		formToken := c.PostForm(csrfFormKey)
+		if formToken == "" {
+			formToken = c.GetHeader(csrfHeaderName)
+		}
 		if subtle.ConstantTimeCompare([]byte(cookie), []byte(formToken)) != 1 {
 			rejectCSRF(c)
 			return

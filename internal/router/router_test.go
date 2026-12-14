@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -84,8 +85,8 @@ func TestRuteAuth(t *testing.T) {
 	if login.Code != http.StatusOK {
 		t.Fatalf("GET /login = %d, want 200", login.Code)
 	}
-	if !strings.Contains(login.Body.String(), "Masuk Staf") {
-		t.Error("halaman login tidak memuat judul Masuk Staf")
+	if !strings.Contains(login.Body.String(), "kerja") {
+		t.Error("halaman login tidak memuat judul Masuk kerja")
 	}
 
 	staff := httptest.NewRecorder()
@@ -97,8 +98,35 @@ func TestRuteAuth(t *testing.T) {
 		t.Errorf("redirect /staff = %q, want %q", got, "/login?next=%2Fstaff")
 	}
 
+	kasir := httptest.NewRecorder()
+	r.ServeHTTP(kasir, httptest.NewRequest(http.MethodGet, "/kasir", nil))
+	if kasir.Code != http.StatusFound {
+		t.Fatalf("GET /kasir tanpa sesi = %d, want 302", kasir.Code)
+	}
+	if got := kasir.Header().Get("Location"); got != "/login?next=%2Fkasir" {
+		t.Errorf("redirect /kasir = %q, want %q", got, "/login?next=%2Fkasir")
+	}
+
+	for _, path := range []string{"/kds/bar", "/kds/dapur"} {
+		kds := httptest.NewRecorder()
+		r.ServeHTTP(kds, httptest.NewRequest(http.MethodGet, path, nil))
+		if kds.Code != http.StatusFound {
+			t.Fatalf("GET %s tanpa sesi = %d, want 302", path, kds.Code)
+		}
+		want := "/login?next=" + url.QueryEscape(path)
+		if got := kds.Header().Get("Location"); got != want {
+			t.Errorf("redirect %s = %q, want %q", path, got, want)
+		}
+	}
+
+	apiMenu := httptest.NewRecorder()
+	r.ServeHTTP(apiMenu, httptest.NewRequest(http.MethodGet, "/api/menu", nil))
+	if apiMenu.Code != http.StatusUnauthorized {
+		t.Fatalf("GET /api/menu tanpa sesi = %d, want 401", apiMenu.Code)
+	}
+
 	post := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("username=admin&password=rahasia"))
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("pin=222222"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.ServeHTTP(post, req)
 	if post.Code != http.StatusForbidden {

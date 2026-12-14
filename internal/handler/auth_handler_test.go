@@ -18,16 +18,16 @@ import (
 )
 
 type fakeAuthProvider struct {
-	user         *model.User
-	token        string
-	loginErr     error
-	authUser     *model.User
-	authErr      error
-	lastUsername string
+	user     *model.User
+	token    string
+	loginErr error
+	authUser *model.User
+	authErr  error
+	lastPin  string
 }
 
-func (f *fakeAuthProvider) Login(_ context.Context, username, _ string) (*model.User, string, error) {
-	f.lastUsername = username
+func (f *fakeAuthProvider) LoginByPIN(_ context.Context, pin string) (*model.User, string, error) {
+	f.lastPin = pin
 	return f.user, f.token, f.loginErr
 }
 
@@ -86,7 +86,7 @@ func TestLoginPage(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	body := w.Body.String()
-	for _, want := range []string{"Masuk Staf", "test-csrf", `name="username"`} {
+	for _, want := range []string{"Masuk", "kerja", "test-csrf", `name="pin"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body tidak memuat %q", want)
 		}
@@ -94,7 +94,7 @@ func TestLoginPage(t *testing.T) {
 }
 
 func TestLoginPageSudahLogin(t *testing.T) {
-	user := &model.User{ID: 1, Nama: "Admin", Role: model.RoleAdmin, Aktif: true}
+	user := &model.User{ID: 1, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
 	r := newAuthTestRouter(t, &fakeAuthProvider{authUser: user}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
@@ -105,20 +105,18 @@ func TestLoginPageSudahLogin(t *testing.T) {
 	if w.Code != http.StatusFound {
 		t.Fatalf("status = %d, want 302", w.Code)
 	}
-	if got := w.Header().Get("Location"); got != "/staff" {
-		t.Errorf("Location = %q, want /staff", got)
+	if got := w.Header().Get("Location"); got != "/kasir" {
+		t.Errorf("Location = %q, want /kasir", got)
 	}
 }
 
 func TestLoginSukses(t *testing.T) {
-	user := &model.User{ID: 1, Nama: "Admin", Role: model.RoleAdmin, Aktif: true}
+	user := &model.User{ID: 2, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
 	provider := &fakeAuthProvider{user: user, token: "session-token"}
 	r := newAuthTestRouter(t, provider, nil)
 
 	form := url.Values{
-		"username": {"admin"},
-		"password": {"rahasia123"},
-		"next":     {"/staff?x=1"},
+		"pin": {"222222"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -128,11 +126,11 @@ func TestLoginSukses(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", w.Code)
 	}
-	if got := w.Header().Get("Location"); got != "/staff?x=1" {
-		t.Errorf("Location = %q, want /staff?x=1", got)
+	if got := w.Header().Get("Location"); got != "/kasir" {
+		t.Errorf("Location = %q, want /kasir", got)
 	}
-	if provider.lastUsername != "admin" {
-		t.Errorf("username login = %q, want admin", provider.lastUsername)
+	if provider.lastPin != "222222" {
+		t.Errorf("pin login = %q, want 222222", provider.lastPin)
 	}
 
 	sessionCookie := findCookie(w.Result().Cookies(), middleware.SessionCookieName)
@@ -158,10 +156,46 @@ func TestLoginSukses(t *testing.T) {
 	}
 }
 
+func TestLoginAdminKeStaff(t *testing.T) {
+	user := &model.User{ID: 1, Nama: "Admin", Role: model.RoleAdmin, Aktif: true}
+	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"}, nil)
+
+	form := url.Values{"pin": {"111111"}}
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", w.Code)
+	}
+	if got := w.Header().Get("Location"); got != "/staff" {
+		t.Errorf("Location = %q, want /staff", got)
+	}
+}
+
+func TestLoginSuksesNext(t *testing.T) {
+	user := &model.User{ID: 2, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
+	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"}, nil)
+
+	form := url.Values{"pin": {"222222"}, "next": {"/kasir?x=1"}}
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", w.Code)
+	}
+	if got := w.Header().Get("Location"); got != "/kasir?x=1" {
+		t.Errorf("Location = %q, want /kasir?x=1", got)
+	}
+}
+
 func TestLoginGagal(t *testing.T) {
 	r := newAuthTestRouter(t, &fakeAuthProvider{loginErr: service.ErrInvalidCredentials}, nil)
 
-	form := url.Values{"username": {"admin"}, "password": {"salah"}}
+	form := url.Values{"pin": {"000000"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()
@@ -170,19 +204,15 @@ func TestLoginGagal(t *testing.T) {
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401", w.Code)
 	}
-	body := w.Body.String()
-	if !strings.Contains(body, "Username atau password salah.") {
-		t.Error("body tidak memuat pesan kredensial salah")
-	}
-	if !strings.Contains(body, `value="admin"`) {
-		t.Error("body tidak mempertahankan username")
+	if !strings.Contains(w.Body.String(), "PIN salah") {
+		t.Error("body tidak memuat pesan PIN salah")
 	}
 }
 
 func TestLoginDatabaseUnavailable(t *testing.T) {
 	r := newAuthTestRouter(t, &fakeAuthProvider{loginErr: service.ErrAuthUnavailable}, nil)
 
-	form := url.Values{"username": {"admin"}, "password": {"rahasia123"}}
+	form := url.Values{"pin": {"222222"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()
@@ -197,14 +227,10 @@ func TestLoginDatabaseUnavailable(t *testing.T) {
 }
 
 func TestLoginNextTidakAman(t *testing.T) {
-	user := &model.User{ID: 1, Nama: "Admin", Role: model.RoleAdmin, Aktif: true}
+	user := &model.User{ID: 2, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
 	r := newAuthTestRouter(t, &fakeAuthProvider{user: user, token: "session-token"}, nil)
 
-	form := url.Values{
-		"username": {"admin"},
-		"password": {"rahasia123"},
-		"next":     {"//evil.example"},
-	}
+	form := url.Values{"pin": {"222222"}, "next": {"//evil.example"}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()
@@ -213,8 +239,8 @@ func TestLoginNextTidakAman(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", w.Code)
 	}
-	if got := w.Header().Get("Location"); got != "/staff" {
-		t.Errorf("Location = %q, want /staff", got)
+	if got := w.Header().Get("Location"); got != "/kasir" {
+		t.Errorf("Location = %q, want /kasir", got)
 	}
 }
 
@@ -294,6 +320,23 @@ func TestSafeNext(t *testing.T) {
 	for _, tt := range tests {
 		if got := safeNext(tt.next); got != tt.want {
 			t.Errorf("safeNext(%q) = %q, want %q", tt.next, got, tt.want)
+		}
+	}
+}
+
+func TestHomeForRole(t *testing.T) {
+	tests := []struct {
+		role string
+		want string
+	}{
+		{role: model.RoleKasir, want: "/kasir"},
+		{role: model.RoleBarista, want: "/kds/bar"},
+		{role: model.RoleKoki, want: "/kds/dapur"},
+		{role: model.RoleAdmin, want: "/staff"},
+	}
+	for _, tt := range tests {
+		if got := homeForRole(tt.role); got != tt.want {
+			t.Errorf("homeForRole(%q) = %q, want %q", tt.role, got, tt.want)
 		}
 	}
 }

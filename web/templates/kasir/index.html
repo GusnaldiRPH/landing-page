@@ -1,0 +1,159 @@
+{{define "kasir_content"}}
+    <div class="pos-shell" data-csrf="{{.CSRF}}">
+      <header class="pos-topbar">
+        <a href="/kasir" class="inline-flex items-center gap-3">
+          {{template "bean"}}
+          <span class="flex flex-col leading-tight">
+            <span class="font-display text-xl font-semibold">Kedai Rimbun</span>
+            <span class="text-[10px] font-bold uppercase tracking-[0.22em] text-[#9a927f]">Ruang Kerja Kasir</span>
+          </span>
+        </a>
+
+        <div class="flex items-center gap-3">
+          <div class="hidden text-right sm:block">
+            <p class="text-sm font-semibold leading-tight">{{.Greeting}}, {{.User.Nama}}!</p>
+            <p class="text-[11px] uppercase tracking-[0.14em] text-[#8b9187]">Kasir {{.User.Nama}}</p>
+          </div>
+          <div class="inline-flex items-center gap-2 rounded-full border border-[#e2dccd] bg-white px-3.5 py-2 text-xs font-semibold text-[#4a5347] shadow-sm">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span data-clock>--.-- WIB</span>
+          </div>
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}" />
+            <button type="submit" class="rounded-full border border-[#e2dccd] bg-white px-3.5 py-2 text-xs font-semibold text-[#243126] transition hover:border-[#243126]" title="Keluar">
+              Keluar
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <div class="pos-main">
+        <!-- Panel menu -->
+        <section class="menu-panel">
+          <div class="menu-panel__head">
+            <h1 class="font-display text-2xl font-medium">Menu <em class="font-normal">kedai</em></h1>
+            <span class="rounded-full bg-[#eef0e8] px-3 py-1 text-xs font-semibold text-[#4a5347]">{{len .Menu}} produk</span>
+          </div>
+
+          <label class="menu-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input id="menu-search" type="search" placeholder="Cari nama menu atau bahan…" autocomplete="off" />
+          </label>
+
+          <div class="cat-tabs" role="tablist" aria-label="Kategori menu">
+            {{range $i, $c := .Categories}}
+            <button type="button" role="tab" data-cat-tab="{{$c}}" class="cat-tab {{if eq $i 0}}is-active{{end}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{$c}}</button>
+            {{end}}
+          </div>
+
+          <div class="menu-grid" id="menu-grid">
+            {{range .Menu}}
+            <article class="menu-card" data-menu-card data-id="{{.ID}}" data-nama="{{.Nama}}" data-harga="{{.Harga}}" data-kategori="{{.Kategori}}" data-station="{{.Station}}">
+              <div class="menu-thumb">
+                <img src="{{.Gambar}}" alt="" loading="lazy" onerror="this.style.display='none'" />
+              </div>
+              <div class="menu-card__body">
+                <h3 class="menu-card__name">{{.Nama}}</h3>
+                <p class="menu-card__desc">{{.Deskripsi}}</p>
+                <div class="menu-card__foot">
+                  <span class="menu-card__price">{{.HargaLabel}}</span>
+                  <button type="button" class="menu-add" data-add aria-label="Tambah {{.Nama}} ke pesanan">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+                </div>
+              </div>
+            </article>
+            {{end}}
+          </div>
+
+          <p class="menu-empty" id="menu-empty" hidden>Tidak ada menu yang cocok.</p>
+        </section>
+
+        <!-- Panel pesanan -->
+        <aside class="order-panel">
+          <div class="order-panel__head">
+            <h2 class="font-display text-lg font-medium">Pratinjau struk</h2>
+            <span class="font-mono text-xs font-semibold text-[#8b9187]" id="receipt-number">#{{.NomorLabel}}</span>
+          </div>
+
+          <div class="receipt">
+            <div class="receipt__brand">
+              <p class="font-display text-base font-semibold">Kedai Rimbun</p>
+              <p class="text-[11px] text-[#7d857a]">Kasir: {{.User.Nama}}</p>
+              <p class="text-[11px] text-[#7d857a]" data-receipt-stamp>{{.Tanggal}}</p>
+            </div>
+
+            <div class="receipt__table">
+              <div class="receipt__row receipt__row--head">
+                <span>Item</span>
+                <span>Qty</span>
+              </div>
+              <div id="receipt-items"></div>
+              <div class="receipt__row receipt__total">
+                <span>Subtotal · <span id="receipt-count">0</span> item</span>
+                <span id="receipt-total">Rp0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary">
+            <div class="summary__head">
+              <h2 class="font-display text-lg font-medium">Ringkasan pesanan</h2>
+              <span class="summary__badge">Belum dibayar</span>
+            </div>
+
+            <label class="customer-field">
+              <span>Nama pelanggan</span>
+              <input id="customer-name" type="text" placeholder="Nama pelanggan" autocomplete="off" />
+            </label>
+
+            <div class="summary__total">
+              <span>Total pembayaran</span>
+              <strong id="cart-total">Rp0</strong>
+            </div>
+
+            <div class="pay-toggle" role="group" aria-label="Metode pembayaran">
+              <button type="button" data-pay="tunai" class="pay-option is-active">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+                Tunai
+              </button>
+              <button type="button" data-pay="qris" class="pay-option">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v6h-4v-2"/></svg>
+                QRIS
+              </button>
+            </div>
+
+            <label class="customer-field" id="cash-field">
+              <span>Uang diterima (tunai)</span>
+              <input id="cash-received" type="number" min="0" step="1000" placeholder="0" />
+              <small class="cash-change" id="cash-change">Kembalian Rp0</small>
+            </label>
+
+            <button type="button" id="send-order" class="send-order">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 16-8-6 8 6 8-16-8Z"/></svg>
+              Kirim ke Barista
+            </button>
+          </div>
+        </aside>
+
+        <!-- Rail navigasi -->
+        <nav class="pos-rail" aria-label="Navigasi kasir">
+          <span class="rail-link is-active" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+            <span>Menu</span>
+          </span>
+          <span class="rail-link is-disabled" aria-disabled="true" title="Segera hadir">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v4H7z"/><path d="M5 21V7h14v14"/><path d="M9 11h6M9 15h6"/></svg>
+            <span>Pesanan</span>
+          </span>
+          <span class="rail-link is-disabled" aria-disabled="true" title="Segera hadir">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+            <span>Riwayat</span>
+          </span>
+        </nav>
+      </div>
+    </div>
+
+    <div class="pos-toast" id="pos-toast" role="status" aria-live="polite"></div>
+    <script type="application/json" id="pos-menu">{{.MenuJSON}}</script>
+{{end}}

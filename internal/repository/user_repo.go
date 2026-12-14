@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	// ErrUserNotFound dikembalikan bila username atau id tidak ada di database.
+	// ErrUserNotFound dikembalikan bila id tidak ada di database.
 	ErrUserNotFound = errors.New("user tidak ditemukan")
 
 	// ErrDatabaseUnavailable dikembalikan bila DATABASE_URL belum dikonfigurasi.
@@ -29,14 +29,37 @@ func NewUserRepository(db *database.DB) *UserRepository {
 	return &UserRepository{db: db}
 }
 
-// FindByUsername mencari user berdasarkan username.
-func (r *UserRepository) FindByUsername(ctx context.Context, username string) (*model.User, error) {
-	return r.findOne(ctx, `SELECT id, nama, username, password_hash, role, aktif FROM users WHERE username = $1`, username)
+// ListActive mengambil seluruh staf aktif. Dipakai autentikasi PIN: karena PIN
+// disimpan sebagai hash bcrypt (tidak bisa dicari lewat WHERE), verifikasi
+// dilakukan dengan membandingkan PIN ke tiap baris.
+func (r *UserRepository) ListActive(ctx context.Context) ([]*model.User, error) {
+	if r == nil || r.db == nil || r.db.Pool() == nil {
+		return nil, ErrDatabaseUnavailable
+	}
+
+	rows, err := r.db.Pool().Query(ctx, `SELECT id, nama, username, pin_hash, role, aktif FROM users WHERE aktif = TRUE ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("query user: %w", err)
+	}
+	defer rows.Close()
+
+	var users []*model.User
+	for rows.Next() {
+		var user model.User
+		if err := rows.Scan(&user.ID, &user.Nama, &user.Username, &user.PinHash, &user.Role, &user.Aktif); err != nil {
+			return nil, fmt.Errorf("scan user: %w", err)
+		}
+		users = append(users, &user)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterasi user: %w", err)
+	}
+	return users, nil
 }
 
 // FindByID mencari user berdasarkan id.
 func (r *UserRepository) FindByID(ctx context.Context, id int64) (*model.User, error) {
-	return r.findOne(ctx, `SELECT id, nama, username, password_hash, role, aktif FROM users WHERE id = $1`, id)
+	return r.findOne(ctx, `SELECT id, nama, username, pin_hash, role, aktif FROM users WHERE id = $1`, id)
 }
 
 func (r *UserRepository) findOne(ctx context.Context, query string, arg any) (*model.User, error) {
@@ -49,7 +72,7 @@ func (r *UserRepository) findOne(ctx context.Context, query string, arg any) (*m
 		&user.ID,
 		&user.Nama,
 		&user.Username,
-		&user.PasswordHash,
+		&user.PinHash,
 		&user.Role,
 		&user.Aktif,
 	)

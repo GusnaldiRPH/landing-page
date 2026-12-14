@@ -23,14 +23,17 @@ const (
 
 	sessionTokenVersion = "v1"
 
-	// dummyPasswordHash dipakai agar percobaan login dengan username tidak dikenal
-	// tetap menjalankan bcrypt, sehingga waktu respons tidak membocorkan keberadaan user.
-	dummyPasswordHash = "$2a$10$sODMyOejngvYMY5BRVRnMeVN7jkHKvtDF5VkEnrOa0qCvZRNxD89W"
+	// PinLength adalah jumlah digit PIN staf.
+	PinLength = 6
+
+	// dummyPinHash dipakai agar percobaan PIN yang tidak cocok tetap menjalankan
+	// bcrypt, sehingga waktu respons tidak membocorkan apakah PIN ada.
+	dummyPinHash = "$2a$10$sODMyOejngvYMY5BRVRnMeVN7jkHKvtDF5VkEnrOa0qCvZRNxD89W"
 )
 
 var (
-	// ErrInvalidCredentials dipakai untuk username/password salah maupun user nonaktif.
-	ErrInvalidCredentials = errors.New("username atau password salah")
+	// ErrInvalidCredentials dipakai untuk PIN salah maupun user nonaktif.
+	ErrInvalidCredentials = errors.New("PIN salah")
 
 	// ErrInvalidSession dipakai untuk cookie sesi yang rusak, tamper, atau kedaluwarsa.
 	ErrInvalidSession = errors.New("sesi tidak valid")
@@ -41,11 +44,11 @@ var (
 
 // UserStore adalah bagian repository user yang dibutuhkan AuthService.
 type UserStore interface {
-	FindByUsername(ctx context.Context, username string) (*model.User, error)
+	ListActive(ctx context.Context) ([]*model.User, error)
 	FindByID(ctx context.Context, id int64) (*model.User, error)
 }
 
-// AuthService menangani login staf dan token sesi bertanda tangan.
+// AuthService menangani login staf lewat PIN dan token sesi bertanda tangan.
 type AuthService struct {
 	store  UserStore
 	secret []byte
@@ -61,43 +64,42 @@ func NewAuthService(store UserStore, secret string) *AuthService {
 	}
 }
 
-// Login memvalidasi kredensial dan mengembalikan user beserta token sesi.
-func (s *AuthService) Login(ctx context.Context, username, password string) (*model.User, string, error) {
+// LoginByPIN mencocokkan PIN dengan staf aktif dan mengembalikan user beserta
+// token sesi. Karena PIN di-hash bcrypt, pencocokan dilakukan per user aktif.
+func (s *AuthService) LoginByPIN(ctx context.Context, pin string) (*model.User, string, error) {
 	if s == nil || s.store == nil {
 		return nil, "", ErrAuthUnavailable
 	}
 
-	username = strings.TrimSpace(username)
-	if username == "" || password == "" {
+	pin = strings.TrimSpace(pin)
+	if !validPIN(pin) {
 		return nil, "", ErrInvalidCredentials
 	}
 
-	user, err := s.store.FindByUsername(ctx, username)
+	users, err := s.store.ListActive(ctx)
 	if err != nil {
-		if errors.Is(err, repository.ErrUserNotFound) {
-			_ = CheckPassword(password, dummyPasswordHash)
-			return nil, "", ErrInvalidCredentials
+		return nil, "", fmt.Errorf("%w: %v", ErrAuthUnavailable, err)
+	}
+
+	var matched *model.User
+	for _, user := range users {
+		if user == nil {
+			continue
 		}
-		return nil, "", fmt.Errorf("%w: %v", ErrAuthUnavailable, err)
+		if CheckPIN(pin, user.PinHash) == nil {
+			matched = user
+		}
 	}
-	if user == nil {
-		_ = CheckPassword(password, dummyPasswordHash)
+	if matched == nil {
+		_ = CheckPIN(pin, dummyPinHash)
 		return nil, "", ErrInvalidCredentials
 	}
 
-	if !user.Aktif {
-		_ = CheckPassword(password, user.PasswordHash)
-		return nil, "", ErrInvalidCredentials
-	}
-	if err := CheckPassword(password, user.PasswordHash); err != nil {
-		return nil, "", ErrInvalidCredentials
-	}
-
-	token, err := s.issueToken(user.ID)
+	token, err := s.issueToken(matched.ID)
 	if err != nil {
 		return nil, "", fmt.Errorf("%w: %v", ErrAuthUnavailable, err)
 	}
-	return user, token, nil
+	return matched, token, nil
 }
 
 // Authenticate memvalidasi token lalu mengambil ulang user agar perubahan role
@@ -179,16 +181,29 @@ func (s *AuthService) sign(payload string) []byte {
 	return mac.Sum(nil)
 }
 
-// HashPassword menghasilkan hash bcrypt untuk password staf.
-func HashPassword(password string) (string, error) {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+// validPIN memastikan PIN tepat PinLength digit angka.
+func validPIN(pin string) bool {
+	if len(pin) != PinLength {
+		return false
+	}
+	for _, r := range pin {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// HashPIN menghasilkan hash bcrypt untuk PIN staf.
+func HashPIN(pin string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(pin), bcrypt.DefaultCost)
 	if err != nil {
 		return "", err
 	}
 	return string(hash), nil
 }
 
-// CheckPassword membandingkan password dengan hash bcrypt yang tersimpan.
-func CheckPassword(password, hash string) error {
-	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+// CheckPIN membandingkan PIN dengan hash bcrypt yang tersimpan.
+func CheckPIN(pin, hash string) error {
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pin))
 }

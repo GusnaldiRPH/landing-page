@@ -126,6 +126,28 @@ func TestCSRFPost(t *testing.T) {
 	}
 }
 
+func TestCSRFPostHeader(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	r := gin.New()
+	r.Use(CSRF(false))
+	r.POST("/api/submit", func(c *gin.Context) {
+		c.String(http.StatusOK, "ok")
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/submit", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", "token-sama")
+	req.AddCookie(&http.Cookie{Name: CSRFCookieName, Value: "token-sama"})
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+}
+
 func TestClearCSRFCookie(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

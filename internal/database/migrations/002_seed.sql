@@ -4,32 +4,35 @@
 
 BEGIN;
 
--- Hash bcrypt di bawah berasal dari string acak yang tidak disimpan di repo.
--- Ganti dengan hash password Anda sendiri sebelum login (lihat README).
-INSERT INTO users (nama, username, password_hash, role, aktif)
-VALUES (
-    'Admin Kedai',
-    'admin',
-    '$2a$10$sODMyOejngvYMY5BRVRnMeVN7jkHKvtDF5VkEnrOa0qCvZRNxD89W',
-    'admin',
-    TRUE
-)
+-- Hash bcrypt di bawah adalah hash dari PIN demo (111111, 222222, 333333, 444444).
+-- Untuk produksi, ganti PIN lewat aplikasi/admin; jangan pakai PIN demo ini.
+INSERT INTO users (nama, username, pin_hash, role, aktif)
+VALUES
+    ('Admin Kedai', 'admin', '$2a$10$5aEK.5Vw3D2tfT/eyFQmsuFLsU2nkBwdtG9Uu.G5N5vTVWSr4RdbS', 'admin', TRUE),
+    ('Naya', 'naya', '$2a$10$xNfOnas877OJPGC1EKMucuqIhpy.upSjkskigsHKD/0XlVjPdBDgG', 'kasir', TRUE),
+    ('Bagas', 'bagas', '$2a$10$wJFlmyBzOByniGnGryXFZeomXV5i1ec.F.Er6V7YbnAkavSJE4Q2e', 'barista', TRUE),
+    ('Sari', 'sari', '$2a$10$UmkuHqJAp1X5ofiCNiHXgO46ZSEfuuODnMM5kHFmgtbAnkNspfeJq', 'koki', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO categories (nama, urutan)
 VALUES
     ('Kopi', 1),
-    ('Camilan', 2)
+    ('Non-Kopi', 2),
+    ('Camilan', 3)
 ON CONFLICT (nama) DO NOTHING;
 
 INSERT INTO menu_items (category_id, nama, deskripsi, harga, station, tersedia, aktif, gambar_url)
 SELECT c.id, v.nama, v.deskripsi, v.harga, v.station, TRUE, TRUE, v.gambar_url
 FROM (
     VALUES
-        ('Kopi', 'Kopi Susu Kampung', 'Espresso house blend, susu segar, dan gula aren pilihan dari lereng Menoreh.', 22000::BIGINT, 'bar', '/static/img/MenuItem/kopsu.jpg'),
-        ('Kopi', 'Tubruk Rempah', 'Kopi robusta diseduh tradisional dengan sentuhan kayu manis dan cengkih.', 18000::BIGINT, 'bar', '/static/img/MenuItem/Tubruk Rempah.jpg'),
-        ('Kopi', 'Kopi Saring Lereng', 'Biji arabika pilihan, diseduh manual untuk rasa bersih, manis, dan berkarakter.', 25000::BIGINT, 'bar', '/static/img/MenuItem/Kopi Saring Lereng.jpg'),
-        ('Camilan', 'Pisang Goreng Kampung', 'Pisang kepok hangat dengan taburan kelapa sangrai dan gula semut.', 20000::BIGINT, 'dapur', '/static/img/MenuItem/pisang goreng.jpg')
+        ('Kopi', 'Kopi Susu Aren', 'Espresso, susu, gula aren.', 18000::BIGINT, 'bar', '/static/img/MenuItem/kopsu.jpg'),
+        ('Kopi', 'Americano', 'Espresso, air mineral.', 22000::BIGINT, 'bar', '/static/img/MenuItem/Kopi Saring Lereng.jpg'),
+        ('Kopi', 'Pandan Latte', 'Espresso, susu, pandan.', 25000::BIGINT, 'bar', '/static/img/MenuItem/latte.jpg'),
+        ('Kopi', 'Kopi Kelapa', 'Espresso, kelapa muda.', 29000::BIGINT, 'bar', '/static/img/MenuItem/kopsu.jpg'),
+        ('Non-Kopi', 'Matcha Susu', 'Matcha, susu segar.', 32000::BIGINT, 'bar', '/static/img/MenuItem/latte.jpg'),
+        ('Non-Kopi', 'Cokelat Dingin', 'Cokelat, susu segar.', 29000::BIGINT, 'bar', '/static/img/MenuItem/latte.jpg'),
+        ('Camilan', 'Roti Bakar Srikaya', 'Roti, srikaya, mentega.', 30000::BIGINT, 'dapur', '/static/img/MenuItem/Martabak.jpg'),
+        ('Camilan', 'Pisang Kayu Manis', 'Pisang, kayu manis.', 20000::BIGINT, 'dapur', '/static/img/MenuItem/pisang goreng.jpg')
 ) AS v(category_nama, nama, deskripsi, harga, station, gambar_url)
 JOIN categories c ON c.nama = v.category_nama
 WHERE NOT EXISTS (
@@ -63,7 +66,15 @@ INSERT INTO menu_item_option_groups (menu_item_id, option_group_id)
 SELECT m.id, g.id
 FROM menu_items m
 JOIN option_groups g ON g.nama IN ('Gula', 'Susu')
-WHERE m.nama IN ('Kopi Susu Kampung', 'Tubruk Rempah', 'Kopi Saring Lereng')
+WHERE m.nama IN ('Kopi Susu Aren', 'Americano', 'Pandan Latte', 'Kopi Kelapa')
+ON CONFLICT (menu_item_id, option_group_id) DO NOTHING;
+
+-- Menu non-kopi hanya memilih jenis susu.
+INSERT INTO menu_item_option_groups (menu_item_id, option_group_id)
+SELECT m.id, g.id
+FROM menu_items m
+JOIN option_groups g ON g.nama = 'Susu'
+WHERE m.nama IN ('Matcha Susu', 'Cokelat Dingin')
 ON CONFLICT (menu_item_id, option_group_id) DO NOTHING;
 
 COMMIT;
