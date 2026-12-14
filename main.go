@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"log"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"landing-page-pkl/internal/config"
+	"landing-page-pkl/internal/database"
 	"landing-page-pkl/internal/router"
 )
 
@@ -28,6 +31,8 @@ func loadFS() fs.FS {
 }
 
 func main() {
+	cfg := config.Load()
+
 	content := loadFS()
 
 	staticFS, err := fs.Sub(content, "web/static")
@@ -35,28 +40,38 @@ func main() {
 		log.Fatalf("gagal membuka folder static: %v", err)
 	}
 
-	// Mode release secara default agar aman dan tidak mencetak log debug di produksi.
-	// Bisa dioverride lewat GIN_MODE (debug/test/release).
-	if os.Getenv("GIN_MODE") == "" {
+	// Mode release di Vercel, dan secara default di lokal agar log debug tidak bocor.
+	// GIN_MODE tetap bisa dipakai untuk pengembangan lokal.
+	if cfg.IsVercel || os.Getenv("GIN_MODE") == "" {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	router, err := router.New(content, staticFS)
+	if cfg.IsVercel && cfg.UsesDefaultSessionSecret() {
+		log.Println("PERINGATAN: SESSION_SECRET belum diisi; gunakan nilai acak di Vercel")
+	}
+
+	db, err := database.Open(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		log.Printf("database dinonaktifkan: %v", err)
+		db = nil
+	} else if db == nil {
+		log.Println("DATABASE_URL kosong; fitur database dinonaktifkan")
+	} else {
+		defer db.Close()
+		log.Println("pool database dibuat; status koneksi dicek di /healthz")
+	}
+
+	engine, err := router.New(content, staticFS, db)
 	if err != nil {
 		log.Fatalf("gagal merakit router: %v", err)
 	}
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-
 	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           router,
+		Addr:              ":" + cfg.Port,
+		Handler:           engine,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	log.Printf("Kedai Rimbun jalan di http://localhost:%s", port)
+	log.Printf("Kedai Rimbun jalan di http://localhost:%s", cfg.Port)
 	log.Fatal(srv.ListenAndServe())
 }

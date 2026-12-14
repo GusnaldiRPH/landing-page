@@ -21,7 +21,7 @@ func newTestRouter(t *testing.T) *gin.Engine {
 		t.Fatalf("gagal membuka folder static: %v", err)
 	}
 
-	r, err := New(content, staticFS)
+	r, err := New(content, staticFS, nil)
 	if err != nil {
 		t.Fatalf("gagal merakit router: %v", err)
 	}

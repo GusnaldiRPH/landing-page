@@ -1,6 +1,6 @@
 # Kedai Rimbun — Landing Page & Sistem Pemesanan
 
-Landing page satu halaman untuk Kedai Rimbun, kedai kopi lokal di Yogyakarta. Halaman menampilkan cerita kedai, menu, ulasan pelanggan, dan informasi kontak lengkap dengan peta lokasi. Repositori ini juga disiapkan untuk sistem pemesanan internal (kasir, bar, dapur, admin) yang akan dibangun bertahap.
+Landing page satu halaman untuk Kedai Rimbun, kedai kopi lokal di Yogyakarta. Repositori ini juga disiapkan untuk sistem pemesanan internal (kasir, bar, dapur, admin) yang dibangun bertahap dengan Go, Gin, dan PostgreSQL.
 
 ## Fitur Landing
 
@@ -14,10 +14,31 @@ Landing page satu halaman untuk Kedai Rimbun, kedai kopi lokal di Yogyakarta. Ha
 ## Teknologi
 
 - Go + [Gin](https://gin-gonic.com/) + `html/template` + `embed`
+- PostgreSQL + [pgx v5](https://github.com/jackc/pgx) (`pgxpool`)
+- bcrypt untuk hash password staf
 - Tailwind CSS v4 melalui CDN browser (tanpa build step npm)
 - CSS kustom di `web/static/css/style.css`
 - JavaScript vanilla di `web/static/js/app.js`
-- Font Newsreader dan DM Sans dari Google Fonts
+
+## Konfigurasi Environment
+
+Salin `.env.example` menjadi `.env` bila ingin menyimpan nilai lokal, lalu set variabel berikut di shell/IDE. Aplikasi membaca langsung dari environment (tidak memuat `.env` otomatis).
+
+| Variabel | Bawaan | Keterangan |
+| --- | --- | --- |
+| `PORT` | `8080` | Port server lokal; Vercel mengisi otomatis. |
+| `DATABASE_URL` | kosong | Koneksi PostgreSQL. Bila kosong, halaman publik tetap jalan tanpa database. |
+| `SESSION_SECRET` | nilai dev | Kunci penandatangan cookie sesi. Wajib diisi nilai acak di produksi. |
+| `VERCEL` | kosong | Diisi otomatis oleh Vercel; memaksa mode release. |
+
+Contoh PowerShell:
+
+```powershell
+$env:PORT="8080"
+$env:DATABASE_URL="postgres://user:password@host:5432/nama_database"
+$env:SESSION_SECRET="string-acak-panjang"
+go run .
+```
 
 ## Menjalankan
 
@@ -27,58 +48,111 @@ Prasyarat: Go 1.27.4 atau versi kompatibel.
 go run .
 ```
 
-Buka `http://localhost:8080`.
-
-Port dapat diubah lewat environment variable `PORT`:
-
-```powershell
-$env:PORT=8090; go run .
-```
+Buka `http://localhost:8080`. Tanpa `DATABASE_URL`, landing page tetap tampil dan `/healthz` mengembalikan `ok`.
 
 Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses build/run.
 
-Konfigurasi lain disiapkan di `.env.example` (salin menjadi `.env` bila perlu). Pada tahap ini halaman publik tetap berjalan tanpa `DATABASE_URL`.
+## Database dan Migrasi
+
+Siapkan database PostgreSQL kosong (Supabase, Neon, atau lokal). Jalankan migrasi berurutan:
+
+```powershell
+psql $env:DATABASE_URL -f internal/database/migrations/001_init.sql
+psql $env:DATABASE_URL -f internal/database/migrations/002_seed.sql
+```
+
+Di Supabase/Neon, buka SQL Editor lalu tempel isi `001_init.sql` terlebih dahulu, kemudian `002_seed.sql`.
+
+Migrasi membuat:
+
+- Tabel `users`, `categories`, `menu_items`, `option_groups`, `options`, `menu_item_option_groups`, `dining_tables`, `orders`, `order_items`, `order_item_options`, `payments`, `order_status_logs`, dan `daily_counters`.
+- Indeks dan CHECK constraint untuk peran, stasiun, tipe pesanan, status, serta nilai uang.
+- Fungsi `next_daily_number(p_tanggal DATE)` yang memakai `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` agar nomor urut harian tetap unik meskipun beberapa kasir menyimpan bersamaan.
+
+Setelah database terhubung, `/healthz` mengembalikan `ok db=up`. Bila database dikonfigurasi tetapi tidak dapat dihubungi, endpoint mengembalikan HTTP 503 dengan pesan error.
+
+## Akun Admin Awal
+
+Seed membuat user `admin` dengan hash bcrypt placeholder dari string acak yang tidak disimpan di repo. Akun ini belum bisa dipakai login sampai Anda mengganti hash-nya.
+
+Buat hash password baru (jalankan dari root proyek):
+
+```powershell
+$tmp = ".\hashpw_tmp\main.go"
+New-Item -ItemType Directory -Force -Path (Split-Path $tmp) | Out-Null
+@'
+package main
+
+import (
+    "fmt"
+    "os"
+
+    "landing-page-pkl/internal/service"
+)
+
+func main() {
+    if len(os.Args) != 2 {
+        fmt.Fprintln(os.Stderr, "pemakaian: go run .\\hashpw_tmp\\main.go <password>")
+        os.Exit(1)
+    }
+    hash, err := service.HashPassword(os.Args[1])
+    if err != nil {
+        panic(err)
+    }
+    fmt.Println(hash)
+}
+'@ | Set-Content -Encoding ASCII $tmp
+go run $tmp "password-baru-anda"
+Remove-Item -Recurse -Force (Split-Path $tmp)
+```
+
+Salin hash yang tercetak, lalu jalankan di SQL Editor/psql:
+
+```sql
+UPDATE users
+SET password_hash = '<hash-baru>'
+WHERE username = 'admin';
+```
+
+Jangan pernah menyimpan password asli atau hash produksi di repo.
 
 ## Deploy ke Vercel
 
-Proyek sudah disiapkan untuk Go Framework Preset di Vercel:
-
 - `vercel.json` menetapkan `"framework": "go"`.
 - Vercel mendeteksi `go.mod` dan entrypoint `main.go` di root, lalu menjalankan server Go.
-- Server membaca `PORT` dari environment (default `8080`), sesuai kebutuhan Vercel.
+- Server membaca `PORT` dari environment (default `8080`).
 - Template dan aset `web/` di-embed ke binary sehingga tidak bergantung pada file di server.
-- Commit `go.sum` agar dependensi Gin terpasang saat build.
-
-Setelah push, impor repositori di Vercel dan pastikan Framework Preset bernilai **Go**. Vercel membaca versi Go dari direktif `go` di `go.mod`.
+- Set `DATABASE_URL` dan `SESSION_SECRET` di Project Settings → Environment Variables.
+- `VERCEL` diisi otomatis; aplikasi memaksa Gin mode release saat variabel ini ada.
 
 ## Rute
 
 | Metode | Path | Keterangan |
 | --- | --- | --- |
 | GET | `/` | Halaman utama |
-| GET | `/api/status` | Status buka/tutup kedai saat ini dalam format JSON |
-| GET | `/healthz` | Health check, mengembalikan `ok` |
+| GET | `/api/status` | Status buka/tutup kedai dalam format JSON |
+| GET | `/healthz` | Health check aplikasi dan database |
 | GET | `/static/` | File statis (CSS, JS, gambar) |
 
 ## Struktur Proyek
 
 ```text
 .
-├── main.go                  # entrypoint: rakit router dan jalankan server
+├── main.go                  # rakit config, database, router, jalankan server
 ├── main_test.go             # test aset embed/filesystem
 ├── go.mod, go.sum
 ├── vercel.json
 ├── .gitignore
 ├── .env.example
 ├── internal
-│   ├── config               # konfigurasi environment
-│   ├── database             # koneksi PostgreSQL + migrasi
-│   ├── model                # struct data
-│   ├── repository           # query SQL
-│   ├── service              # aturan bisnis
+│   ├── config               # pembacaan environment
+│   ├── database             # pool pgx + migrations/
+│   ├── model                # struct sesuai tabel
+│   ├── repository           # query SQL (tahap berikutnya)
+│   ├── service              # aturan bisnis (tahap berikutnya)
 │   ├── handler              # handler HTTP
-│   ├── middleware           # autentikasi & peran
-│   ├── realtime             # pembaruan layar (polling/SSE)
+│   ├── middleware           # autentikasi & peran (tahap berikutnya)
+│   ├── realtime             # polling/SSE (tahap berikutnya)
 │   └── router               # pendaftaran rute
 └── web
     ├── templates
@@ -94,8 +168,6 @@ Setelah push, impor repositori di Vercel dan pastikan Framework Preset bernilai 
         └── img/
 ```
 
-Template di-parse dari seluruh `web/templates/*/*.html`. Handler publik merender template `base`, yang memanggil blok `content` dari `public/index.html` dan partial bersama (`header`, `arrow`, `bean`).
-
 ## Verifikasi
 
 ```bash
@@ -105,12 +177,12 @@ go vet ./...
 go test ./...
 ```
 
-Pemeriksaan visual dilakukan pada viewport 390px dan 1366px.
+Pemeriksaan visual landing dilakukan pada viewport 390px dan 1366px.
 
 ## Catatan
 
-- `landing-page-pkl.exe` tidak lagi dilacak Git; `.gitignore` mengabaikan `*.exe` dan `.env`.
+- `.gitignore` mengabaikan `*.exe`, `.env`, dan file environment lokal.
+- Hash bcrypt seed adalah placeholder; ganti sebelum login.
 - Cache file statis diatur 1 jam melalui middleware `cacheStatic`.
-- Gin berjalan di mode `release` secara default agar log debug tidak bocor di produksi; set `GIN_MODE=debug` bila ingin log rinci saat pengembangan.
-- `gin.Recovery()` dipakai menggantikan logger bawaan `gin.Default()` karena logging ditangani middleware `logRequests`.
-- Pin peta memakai overlay emas di tengah peta karena marker native Google Maps embed tidak selalu muncul untuk query alamat.
+- Gin berjalan di mode `release` secara default; set `GIN_MODE=debug` untuk log rinci saat pengembangan lokal.
+- Uang disimpan sebagai integer rupiah pada kolom `BIGINT`.

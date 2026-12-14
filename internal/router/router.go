@@ -9,13 +9,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"landing-page-pkl/internal/database"
 	"landing-page-pkl/internal/handler"
 )
 
 // New merakit seluruh rute aplikasi: halaman publik, API status, health check,
 // file statis, dan handler 404. Template dibaca dari filesystem yang diberikan
 // agar tetap memakai aset hasil embed di produksi.
-func New(content fs.FS, staticFS fs.FS) (*gin.Engine, error) {
+func New(content fs.FS, staticFS fs.FS, db *database.DB) (*gin.Engine, error) {
 	tmpl, err := template.New("root").Funcs(template.FuncMap{
 		"seq": func(n int) []int {
 			out := make([]int, 0, n)
@@ -40,9 +41,10 @@ func New(content fs.FS, staticFS fs.FS) (*gin.Engine, error) {
 	router.Group("/static", cacheStatic()).StaticFS("/", http.FS(staticFS))
 
 	public := handler.NewPublicHandler()
+	api := handler.NewAPIHandler(db)
 	router.GET("/", public.Index)
 	router.GET("/api/status", public.Status)
-	router.GET("/healthz", healthz)
+	router.GET("/healthz", api.Healthz)
 
 	// Pertahankan respons 404 bawaan Gin agar perilaku situs tidak berubah.
 	router.NoRoute(func(c *gin.Context) {
@@ -50,10 +52,6 @@ func New(content fs.FS, staticFS fs.FS) (*gin.Engine, error) {
 	})
 
 	return router, nil
-}
-
-func healthz(c *gin.Context) {
-	c.String(http.StatusOK, "ok")
 }
 
 // securityHeaders menambahkan header keamanan dasar ke semua respons.
