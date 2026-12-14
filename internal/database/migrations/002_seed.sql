@@ -25,14 +25,14 @@ INSERT INTO menu_items (category_id, nama, deskripsi, harga, station, tersedia, 
 SELECT c.id, v.nama, v.deskripsi, v.harga, v.station, TRUE, TRUE, v.gambar_url
 FROM (
     VALUES
-        ('Kopi', 'Kopi Susu Aren', 'Espresso, susu, gula aren.', 18000::BIGINT, 'bar', '/static/img/MenuItem/kopsu.jpg'),
-        ('Kopi', 'Americano', 'Espresso, air mineral.', 22000::BIGINT, 'bar', '/static/img/MenuItem/Kopi Saring Lereng.jpg'),
-        ('Kopi', 'Pandan Latte', 'Espresso, susu, pandan.', 25000::BIGINT, 'bar', '/static/img/MenuItem/latte.jpg'),
-        ('Kopi', 'Kopi Kelapa', 'Espresso, kelapa muda.', 29000::BIGINT, 'bar', '/static/img/MenuItem/kopsu.jpg'),
-        ('Non-Kopi', 'Matcha Susu', 'Matcha, susu segar.', 32000::BIGINT, 'bar', '/static/img/MenuItem/latte.jpg'),
-        ('Non-Kopi', 'Cokelat Dingin', 'Cokelat, susu segar.', 29000::BIGINT, 'bar', '/static/img/MenuItem/latte.jpg'),
-        ('Camilan', 'Roti Bakar Srikaya', 'Roti, srikaya, mentega.', 30000::BIGINT, 'dapur', '/static/img/MenuItem/Martabak.jpg'),
-        ('Camilan', 'Pisang Kayu Manis', 'Pisang, kayu manis.', 20000::BIGINT, 'dapur', '/static/img/MenuItem/pisang goreng.jpg')
+        ('Kopi', 'Kopi Susu Aren', 'Espresso, susu, gula aren.', 18000::BIGINT, 'bar', '/static/img/MenuItem/kopi-susu-aren.png'),
+        ('Kopi', 'Americano', 'Espresso, air mineral.', 22000::BIGINT, 'bar', '/static/img/MenuItem/americano.png'),
+        ('Kopi', 'Pandan Latte', 'Espresso, susu, pandan.', 25000::BIGINT, 'bar', '/static/img/MenuItem/pandan-latte.png'),
+        ('Kopi', 'Kopi Kelapa', 'Espresso, kelapa muda.', 29000::BIGINT, 'bar', '/static/img/MenuItem/kopi-kelapa.png'),
+        ('Non-Kopi', 'Matcha Susu', 'Matcha, susu segar.', 32000::BIGINT, 'bar', '/static/img/MenuItem/matcha-susu.png'),
+        ('Non-Kopi', 'Cokelat Dingin', 'Cokelat, susu segar.', 29000::BIGINT, 'bar', '/static/img/MenuItem/cokelat-dingin.png'),
+        ('Camilan', 'Roti Bakar Srikaya', 'Roti, srikaya, mentega.', 30000::BIGINT, 'dapur', '/static/img/MenuItem/roti-bakar-srikaya.png'),
+        ('Camilan', 'Pisang Kayu Manis', 'Pisang, kayu manis.', 20000::BIGINT, 'dapur', '/static/img/MenuItem/pisang-kayu-manis.png')
 ) AS v(category_nama, nama, deskripsi, harga, station, gambar_url)
 JOIN categories c ON c.nama = v.category_nama
 WHERE NOT EXISTS (

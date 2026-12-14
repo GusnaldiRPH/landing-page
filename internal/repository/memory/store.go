@@ -204,34 +204,34 @@ func (s *Store) seed() {
 
 	s.items = []model.MenuItemDetail{
 		{
-			Item:   model.MenuItem{ID: 1, CategoryID: 1, Nama: "Kopi Susu Aren", Deskripsi: "Espresso, susu, gula aren", Harga: 18000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/kopsu.jpg"},
+			Item:   model.MenuItem{ID: 1, CategoryID: 1, Nama: "Kopi Susu Aren", Deskripsi: "Espresso, susu, gula aren", Harga: 18000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/kopi-susu-aren.png"},
 			Groups: []model.OptionGroupDetail{gula, susu},
 		},
 		{
-			Item:   model.MenuItem{ID: 2, CategoryID: 1, Nama: "Americano", Deskripsi: "Espresso, air mineral", Harga: 22000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/Kopi Saring Lereng.jpg"},
+			Item:   model.MenuItem{ID: 2, CategoryID: 1, Nama: "Americano", Deskripsi: "Espresso, air mineral", Harga: 22000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/americano.png"},
 			Groups: []model.OptionGroupDetail{gula, susu},
 		},
 		{
-			Item:   model.MenuItem{ID: 3, CategoryID: 1, Nama: "Pandan Latte", Deskripsi: "Espresso, susu, pandan", Harga: 25000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/latte.jpg"},
+			Item:   model.MenuItem{ID: 3, CategoryID: 1, Nama: "Pandan Latte", Deskripsi: "Espresso, susu, pandan", Harga: 25000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/pandan-latte.png"},
 			Groups: []model.OptionGroupDetail{gula, susu},
 		},
 		{
-			Item:   model.MenuItem{ID: 4, CategoryID: 1, Nama: "Kopi Kelapa", Deskripsi: "Espresso, kelapa muda", Harga: 29000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/kopsu.jpg"},
+			Item:   model.MenuItem{ID: 4, CategoryID: 1, Nama: "Kopi Kelapa", Deskripsi: "Espresso, kelapa muda", Harga: 29000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/kopi-kelapa.png"},
 			Groups: []model.OptionGroupDetail{gula, susu},
 		},
 		{
-			Item:   model.MenuItem{ID: 5, CategoryID: 2, Nama: "Matcha Susu", Deskripsi: "Matcha, susu segar", Harga: 32000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/latte.jpg"},
+			Item:   model.MenuItem{ID: 5, CategoryID: 2, Nama: "Matcha Susu", Deskripsi: "Matcha, susu segar", Harga: 32000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/matcha-susu.png"},
 			Groups: []model.OptionGroupDetail{susu},
 		},
 		{
-			Item:   model.MenuItem{ID: 6, CategoryID: 2, Nama: "Cokelat Dingin", Deskripsi: "Cokelat, susu segar", Harga: 29000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/latte.jpg"},
+			Item:   model.MenuItem{ID: 6, CategoryID: 2, Nama: "Cokelat Dingin", Deskripsi: "Cokelat, susu segar", Harga: 29000, Station: model.StationBar, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/cokelat-dingin.png"},
 			Groups: []model.OptionGroupDetail{susu},
 		},
 		{
-			Item: model.MenuItem{ID: 7, CategoryID: 3, Nama: "Roti Bakar Srikaya", Deskripsi: "Roti, srikaya, mentega", Harga: 30000, Station: model.StationDapur, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/Martabak.jpg"},
+			Item: model.MenuItem{ID: 7, CategoryID: 3, Nama: "Roti Bakar Srikaya", Deskripsi: "Roti, srikaya, mentega", Harga: 30000, Station: model.StationDapur, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/roti-bakar-srikaya.png"},
 		},
 		{
-			Item: model.MenuItem{ID: 8, CategoryID: 3, Nama: "Pisang Kayu Manis", Deskripsi: "Pisang, kayu manis", Harga: 20000, Station: model.StationDapur, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/pisang goreng.jpg"},
+			Item: model.MenuItem{ID: 8, CategoryID: 3, Nama: "Pisang Kayu Manis", Deskripsi: "Pisang, kayu manis", Harga: 20000, Station: model.StationDapur, Tersedia: true, Aktif: true, GambarURL: "/static/img/MenuItem/pisang-kayu-manis.png"},
 		},
 	}
 }
