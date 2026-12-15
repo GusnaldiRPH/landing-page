@@ -62,7 +62,7 @@ func TestRuteLandingDanStatus(t *testing.T) {
 	if index.Code != http.StatusOK {
 		t.Fatalf("GET / = %d, want 200", index.Code)
 	}
-	for _, teks := range []string{"Kedai Rimbun", "Kopi Susu Kampung", "Mampir, Yuk"} {
+	for _, teks := range []string{"Kedai Rimbun", "Kopi Susu Aren", "Mampir, Yuk"} {
 		if !strings.Contains(index.Body.String(), teks) {
 			t.Errorf("halaman utama tidak memuat %q", teks)
 		}
