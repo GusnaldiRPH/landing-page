@@ -63,7 +63,15 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	authService := service.NewAuthService(userStore, cfg.SessionSecret)
 	authHandler := handler.NewAuthHandler(authService, cfg.IsVercel)
 
-	posService := service.NewPOSService(memory.NewStore())
+	// Produksi memakai PostgreSQL; store in-memory hanya untuk lokal tanpa database.
+	var posStore service.POSStore
+	if db != nil {
+		posStore = repository.NewPostgresPOSStore(db)
+	} else {
+		posStore = memory.NewStore()
+		log.Println("database nonaktif: menu dan pesanan disimpan in-memory")
+	}
+	posService := service.NewPOSService(posStore)
 	kasirHandler := handler.NewKasirHandler(posService)
 	kdsHandler := handler.NewKDSHandler(posService)
 	posAPI := handler.NewPOSHandler(posService)

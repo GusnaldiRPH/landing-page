@@ -68,8 +68,12 @@ func (s *POSService) Summary(ctx context.Context, now time.Time) (*SalesSummary,
 	items := map[string]*ItemTerlaris{}
 	harian := make([]*model.OrderRecord, 0)
 
-	for _, rec := range s.store.Orders(ctx) {
-		if rec == nil || rec.Order == nil || tanggalKey(rec.Order.Tanggal) != hari {
+	recs, err := s.store.OrdersByDate(ctx, hari)
+	if err != nil {
+		return nil, storageErr(err)
+	}
+	for _, rec := range recs {
+		if rec == nil || rec.Order == nil {
 			continue
 		}
 		harian = append(harian, rec)

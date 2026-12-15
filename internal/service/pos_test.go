@@ -42,7 +42,10 @@ func TestCreateOrderTotalDanKembalian(t *testing.T) {
 		t.Errorf("Status = %q, want dibayar", result.Status)
 	}
 
-	orders := svc.store.Orders(ctx)
+	orders, err := svc.store.OrdersByDate(ctx, tanggalKey(time.Now()))
+	if err != nil {
+		t.Fatalf("OrdersByDate = %v", err)
+	}
 	if len(orders) != 1 {
 		t.Fatalf("jumlah pesanan = %d, want 1", len(orders))
 	}

@@ -8,8 +8,14 @@ import (
 	"landing-page-pkl/internal/model"
 )
 
-// Store adalah penyimpanan in-memory untuk menu dan pesanan. Dipakai selama
-// database belum dikonfigurasi; data hilang saat proses berhenti.
+var wib = time.FixedZone("WIB", 7*60*60)
+
+func tanggalKey(t time.Time) string {
+	return t.In(wib).Format("2006-01-02")
+}
+
+// Store adalah penyimpanan in-memory untuk menu dan pesanan. Dipakai hanya
+// saat database tidak dikonfigurasi (lokal); data hilang saat proses berhenti.
 type Store struct {
 	mu         sync.Mutex
 	categories []model.Category
@@ -25,7 +31,7 @@ type Store struct {
 	nextLogID       int64
 }
 
-// NewStore membuat store in-memory berisi menu demo yang sama dengan layar kasir.
+// NewStore membuat store in-memory berisi menu demo.
 func NewStore() *Store {
 	store := &Store{counters: map[string]int{}}
 	store.seed()
@@ -33,33 +39,33 @@ func NewStore() *Store {
 }
 
 // Menu mengembalikan salinan data menu.
-func (s *Store) Menu(_ context.Context) model.MenuData {
+func (s *Store) Menu(_ context.Context) (model.MenuData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return cloneMenu(model.MenuData{
 		Categories: s.categories,
 		Items:      s.items,
 		Tables:     s.tables,
-	})
+	}), nil
 }
 
 // PeekNomor mengembalikan nomor urut berikutnya tanpa menaikkan counter.
-func (s *Store) PeekNomor(_ context.Context, tanggal string) int {
+func (s *Store) PeekNomor(_ context.Context, tanggal string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.counters[tanggal] + 1
+	return s.counters[tanggal] + 1, nil
 }
 
 // NextNomor menaikkan dan mengembalikan nomor urut untuk tanggal tertentu.
-func (s *Store) NextNomor(_ context.Context, tanggal string) int {
+func (s *Store) NextNomor(_ context.Context, tanggal string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.counters[tanggal]++
-	return s.counters[tanggal]
+	return s.counters[tanggal], nil
 }
 
 // SaveOrder menyimpan pesanan dan mengisi id yang belum ada.
-func (s *Store) SaveOrder(_ context.Context, rec *model.OrderRecord) {
+func (s *Store) SaveOrder(_ context.Context, rec *model.OrderRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -93,21 +99,50 @@ func (s *Store) SaveOrder(_ context.Context, rec *model.OrderRecord) {
 	}
 
 	s.orders = append(s.orders, cloneOrder(rec))
+	return nil
 }
 
-// Orders mengembalikan salinan seluruh pesanan.
-func (s *Store) Orders(_ context.Context) []*model.OrderRecord {
+// ActiveOrders mengembalikan pesanan yang belum selesai atau dibatalkan.
+func (s *Store) ActiveOrders(_ context.Context) ([]*model.OrderRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]*model.OrderRecord, len(s.orders))
-	for i, rec := range s.orders {
-		out[i] = cloneOrder(rec)
+	out := make([]*model.OrderRecord, 0)
+	for _, rec := range s.orders {
+		if rec.Order.Status == model.OrderStatusSelesai || rec.Order.Status == model.OrderStatusDibatalkan {
+			continue
+		}
+		out = append(out, cloneOrder(rec))
 	}
-	return out
+	return out, nil
+}
+
+// OrdersByDate mengembalikan pesanan pada tanggal (YYYY-MM-DD, WIB).
+func (s *Store) OrdersByDate(_ context.Context, tanggal string) ([]*model.OrderRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*model.OrderRecord, 0)
+	for _, rec := range s.orders {
+		if tanggalKey(rec.Order.Tanggal) == tanggal {
+			out = append(out, cloneOrder(rec))
+		}
+	}
+	return out, nil
+}
+
+// FindOrder mengambil satu pesanan. Mengembalikan (nil, nil) bila tidak ada.
+func (s *Store) FindOrder(_ context.Context, orderID int64) (*model.OrderRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, rec := range s.orders {
+		if rec.Order.ID == orderID {
+			return cloneOrder(rec), nil
+		}
+	}
+	return nil, nil
 }
 
 // UpdateItemStatus mengubah status satu item pesanan.
-func (s *Store) UpdateItemStatus(_ context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool) {
+func (s *Store) UpdateItemStatus(_ context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -125,14 +160,14 @@ func (s *Store) UpdateItemStatus(_ context.Context, itemID int64, status string,
 				siap := at
 				line.Item.SiapPada = &siap
 			}
-			return cloneOrder(rec), true
+			return cloneOrder(rec), true, nil
 		}
 	}
-	return nil, false
+	return nil, false, nil
 }
 
 // UpdateOrderStatus mengubah status pesanan.
-func (s *Store) UpdateOrderStatus(_ context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool) {
+func (s *Store) UpdateOrderStatus(_ context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -149,24 +184,24 @@ func (s *Store) UpdateOrderStatus(_ context.Context, orderID int64, status strin
 			selesai := at
 			rec.Order.SelesaiPada = &selesai
 		}
-		return cloneOrder(rec), true
+		return cloneOrder(rec), true, nil
 	}
-	return nil, false
+	return nil, false, nil
 }
 
 // ItemStation mengembalikan stasiun penyiapan sebuah item pesanan.
-func (s *Store) ItemStation(_ context.Context, itemID int64) (string, bool) {
+func (s *Store) ItemStation(_ context.Context, itemID int64) (string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	for _, rec := range s.orders {
 		for _, line := range rec.Lines {
 			if line.Item.ID == itemID {
-				return line.Item.Station, true
+				return line.Item.Station, true, nil
 			}
 		}
 	}
-	return "", false
+	return "", false, nil
 }
 
 func (s *Store) seed() {

@@ -24,20 +24,26 @@ var (
 	ErrStatusTidakValid     = errors.New("status tidak valid")
 	ErrItemTidakDitemukan   = errors.New("item pesanan tidak ditemukan")
 	ErrOrderTidakDitemukan  = errors.New("pesanan tidak ditemukan")
+
+	// ErrPenyimpanan dipakai untuk kegagalan database. Detailnya hanya untuk log.
+	ErrPenyimpanan = errors.New("penyimpanan data gagal")
 )
 
 var wib = time.FixedZone("WIB", 7*60*60)
 
 // POSStore adalah penyimpanan menu dan pesanan yang dibutuhkan layanan kasir.
+// Diimplementasikan oleh store PostgreSQL (produksi) dan store in-memory (lokal).
 type POSStore interface {
-	Menu(ctx context.Context) model.MenuData
-	PeekNomor(ctx context.Context, tanggal string) int
-	NextNomor(ctx context.Context, tanggal string) int
-	SaveOrder(ctx context.Context, rec *model.OrderRecord)
-	Orders(ctx context.Context) []*model.OrderRecord
-	UpdateItemStatus(ctx context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool)
-	UpdateOrderStatus(ctx context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool)
-	ItemStation(ctx context.Context, itemID int64) (string, bool)
+	Menu(ctx context.Context) (model.MenuData, error)
+	PeekNomor(ctx context.Context, tanggal string) (int, error)
+	NextNomor(ctx context.Context, tanggal string) (int, error)
+	SaveOrder(ctx context.Context, rec *model.OrderRecord) error
+	ActiveOrders(ctx context.Context) ([]*model.OrderRecord, error)
+	OrdersByDate(ctx context.Context, tanggal string) ([]*model.OrderRecord, error)
+	FindOrder(ctx context.Context, orderID int64) (*model.OrderRecord, error)
+	UpdateItemStatus(ctx context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool, error)
+	UpdateOrderStatus(ctx context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool, error)
+	ItemStation(ctx context.Context, itemID int64) (string, bool, error)
 }
 
 // POSService mengatur pembuatan pesanan, pembayaran, dan antrean KDS.
@@ -48,6 +54,10 @@ type POSService struct {
 // NewPOSService membuat layanan kasir dengan store yang diberikan.
 func NewPOSService(store POSStore) *POSService {
 	return &POSService{store: store}
+}
+
+func storageErr(err error) error {
+	return fmt.Errorf("%w: %v", ErrPenyimpanan, err)
 }
 
 // CreateOrderItemInput adalah satu baris keranjang dari klien.
@@ -108,12 +118,20 @@ type KDSOrder struct {
 
 // Menu mengembalikan data menu untuk kasir.
 func (s *POSService) Menu(ctx context.Context) (model.MenuData, error) {
-	return s.store.Menu(ctx), nil
+	data, err := s.store.Menu(ctx)
+	if err != nil {
+		return model.MenuData{}, storageErr(err)
+	}
+	return data, nil
 }
 
 // NextLabel mengembalikan label pesanan berikutnya untuk pratinjau.
 func (s *POSService) NextLabel(ctx context.Context, now time.Time) string {
-	return labelNomor(s.store.PeekNomor(ctx, tanggalKey(now)))
+	nomor, err := s.store.PeekNomor(ctx, tanggalKey(now))
+	if err != nil {
+		return "KSR-???"
+	}
+	return labelNomor(nomor)
 }
 
 // CreateOrder membuat pesanan, mencatat pembayaran lunas, dan mengirim item ke KDS.
@@ -123,7 +141,10 @@ func (s *POSService) CreateOrder(ctx context.Context, in CreateOrderInput, kasir
 	}
 
 	now := time.Now().In(wib)
-	menu := s.store.Menu(ctx)
+	menu, err := s.store.Menu(ctx)
+	if err != nil {
+		return nil, storageErr(err)
+	}
 	itemByID := make(map[int64]model.MenuItemDetail, len(menu.Items))
 	for _, detail := range menu.Items {
 		itemByID[detail.Item.ID] = detail
@@ -176,15 +197,18 @@ func (s *POSService) CreateOrder(ctx context.Context, in CreateOrderInput, kasir
 		tipe = model.OrderTypeDineIn
 	}
 
-	nomor := s.store.NextNomor(ctx, tanggalKey(now))
+	nomor, err := s.store.NextNomor(ctx, tanggalKey(now))
+	if err != nil {
+		return nil, storageErr(err)
+	}
+
 	dibayar := now
-	kembalianCopy := kembalian
 	result := &CreateOrderResult{
 		NomorUrut:  nomor,
 		NomorLabel: labelNomor(nomor),
 		Subtotal:   subtotal,
 		Total:      subtotal,
-		Kembalian:  kembalianCopy,
+		Kembalian:  kembalian,
 		Metode:     metode,
 		Status:     model.OrderStatusDibayar,
 	}
@@ -224,14 +248,20 @@ func (s *POSService) CreateOrder(ctx context.Context, in CreateOrderInput, kasir
 		},
 	}
 
-	s.store.SaveOrder(ctx, rec)
+	if err := s.store.SaveOrder(ctx, rec); err != nil {
+		return nil, storageErr(err)
+	}
 	result.OrderID = rec.Order.ID
 	return result, nil
 }
 
 // ItemStation mengembalikan stasiun penyiapan sebuah item pesanan.
 func (s *POSService) ItemStation(ctx context.Context, itemID int64) (string, bool) {
-	return s.store.ItemStation(ctx, itemID)
+	station, found, err := s.store.ItemStation(ctx, itemID)
+	if err != nil {
+		return "", false
+	}
+	return station, found
 }
 
 // KDS mengembalikan antrean item yang belum siap untuk stasiun tertentu.
@@ -240,7 +270,11 @@ func (s *POSService) KDS(ctx context.Context, station string) ([]KDSOrder, error
 		return nil, ErrStasiunTidakValid
 	}
 
-	orders := s.store.Orders(ctx)
+	orders, err := s.store.ActiveOrders(ctx)
+	if err != nil {
+		return nil, storageErr(err)
+	}
+
 	out := make([]KDSOrder, 0)
 	for _, rec := range orders {
 		if rec.Order.Status == model.OrderStatusSelesai || rec.Order.Status == model.OrderStatusDibatalkan {
@@ -277,13 +311,20 @@ func (s *POSService) UpdateItemStatus(ctx context.Context, itemID int64, status 
 	}
 
 	now := time.Now().In(wib)
-	rec, ok := s.store.UpdateItemStatus(ctx, itemID, status, now)
+	rec, ok, err := s.store.UpdateItemStatus(ctx, itemID, status, now)
+	if err != nil {
+		return nil, storageErr(err)
+	}
 	if !ok {
 		return nil, ErrItemTidakDitemukan
 	}
 
 	if semuaSiap(rec) && rec.Order.Status != model.OrderStatusSiap && rec.Order.Status != model.OrderStatusSelesai {
-		if updated, found := s.store.UpdateOrderStatus(ctx, rec.Order.ID, model.OrderStatusSiap, now); found {
+		updated, found, err := s.store.UpdateOrderStatus(ctx, rec.Order.ID, model.OrderStatusSiap, now)
+		if err != nil {
+			return nil, storageErr(err)
+		}
+		if found {
 			rec = updated
 		}
 	}
@@ -298,12 +339,9 @@ func (s *POSService) UpdateItemStatus(ctx context.Context, itemID int64, status 
 
 // FinishOrder menandai pesanan yang sudah siap sebagai selesai.
 func (s *POSService) FinishOrder(ctx context.Context, orderID int64) (*KDSOrder, error) {
-	var target *model.OrderRecord
-	for _, rec := range s.store.Orders(ctx) {
-		if rec.Order.ID == orderID {
-			target = rec
-			break
-		}
+	target, err := s.store.FindOrder(ctx, orderID)
+	if err != nil {
+		return nil, storageErr(err)
 	}
 	if target == nil {
 		return nil, ErrOrderTidakDitemukan
@@ -312,7 +350,10 @@ func (s *POSService) FinishOrder(ctx context.Context, orderID int64) (*KDSOrder,
 		return nil, ErrStatusTidakValid
 	}
 
-	rec, ok := s.store.UpdateOrderStatus(ctx, orderID, model.OrderStatusSelesai, time.Now().In(wib))
+	rec, ok, err := s.store.UpdateOrderStatus(ctx, orderID, model.OrderStatusSelesai, time.Now().In(wib))
+	if err != nil {
+		return nil, storageErr(err)
+	}
 	if !ok {
 		return nil, ErrOrderTidakDitemukan
 	}

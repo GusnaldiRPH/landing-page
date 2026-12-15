@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -40,6 +41,7 @@ func NewPOSHandler(pos POSProvider) *POSHandler {
 func (h *POSHandler) Menu(c *gin.Context) {
 	menu, err := h.pos.Menu(c.Request.Context())
 	if err != nil {
+		log.Printf("api menu: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat menu"})
 		return
 	}
@@ -62,7 +64,7 @@ func (h *POSHandler) CreateOrder(c *gin.Context) {
 
 	result, err := h.pos.CreateOrder(c.Request.Context(), input, user.ID)
 	if err != nil {
-		c.JSON(posStatus(err), gin.H{"error": err.Error()})
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, result)
@@ -73,9 +75,10 @@ func (h *POSHandler) KDS(c *gin.Context) {
 	station := strings.TrimSpace(c.Query("station"))
 	orders, err := h.pos.KDS(c.Request.Context(), station)
 	if err != nil {
-		c.JSON(posStatus(err), gin.H{"error": err.Error()})
+		writeError(c, err)
 		return
 	}
+	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"orders": orders})
 }
 
@@ -113,7 +116,7 @@ func (h *POSHandler) UpdateItemStatus(c *gin.Context) {
 
 	order, err := h.pos.UpdateItemStatus(c.Request.Context(), itemID, body.Status)
 	if err != nil {
-		c.JSON(posStatus(err), gin.H{"error": err.Error()})
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, order)
@@ -129,7 +132,7 @@ func (h *POSHandler) FinishOrder(c *gin.Context) {
 
 	order, err := h.pos.FinishOrder(c.Request.Context(), orderID)
 	if err != nil {
-		c.JSON(posStatus(err), gin.H{"error": err.Error()})
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, order)
@@ -146,6 +149,18 @@ func bolehStasiun(role, station string) bool {
 	default:
 		return false
 	}
+}
+
+// writeError menulis respons error. Kesalahan server (termasuk database) hanya
+// dicatat di log; klien menerima pesan umum agar detail internal tidak bocor.
+func writeError(c *gin.Context, err error) {
+	status := posStatus(err)
+	if status == http.StatusInternalServerError {
+		log.Printf("pos api: %v", err)
+		c.JSON(status, gin.H{"error": "terjadi kesalahan pada server"})
+		return
+	}
+	c.JSON(status, gin.H{"error": err.Error()})
 }
 
 func posStatus(err error) int {
