@@ -31,6 +31,8 @@ type menuItemResponse struct {
 	Harga      int64                 `json:"harga"`
 	Station    string                `json:"station"`
 	Gambar     string                `json:"gambar"`
+	Tersedia   bool                  `json:"tersedia"`
+	Aktif      bool                  `json:"aktif"`
 	Groups     []optionGroupResponse `json:"groups"`
 }
 
@@ -76,6 +78,8 @@ func buildMenuResponse(data model.MenuData) menuResponse {
 			Harga:      detail.Item.Harga,
 			Station:    detail.Item.Station,
 			Gambar:     detail.Item.GambarURL,
+			Tersedia:   detail.Item.Tersedia,
+			Aktif:      detail.Item.Aktif,
 			Groups:     make([]optionGroupResponse, 0, len(detail.Groups)),
 		}
 		for _, group := range detail.Groups {

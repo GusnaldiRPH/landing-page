@@ -56,6 +56,15 @@ const (
 // Pesanan dibatalkan tidak dihitung sebagai penjualan.
 func (s *POSService) Summary(ctx context.Context, now time.Time) (*SalesSummary, error) {
 	hari := tanggalKey(now)
+	recs, err := s.store.OrdersByDate(ctx, hari)
+	if err != nil {
+		return nil, storageErr(err)
+	}
+	return summarizeOrders(hari, recs), nil
+}
+
+// summarizeOrders menghitung ringkasan satu hari dari daftar pesanan.
+func summarizeOrders(hari string, recs []*model.OrderRecord) *SalesSummary {
 	out := &SalesSummary{
 		Tanggal:      hari,
 		PerMetode:    []MetodeRow{},
@@ -68,10 +77,6 @@ func (s *POSService) Summary(ctx context.Context, now time.Time) (*SalesSummary,
 	items := map[string]*ItemTerlaris{}
 	harian := make([]*model.OrderRecord, 0)
 
-	recs, err := s.store.OrdersByDate(ctx, hari)
-	if err != nil {
-		return nil, storageErr(err)
-	}
 	for _, rec := range recs {
 		if rec == nil || rec.Order == nil {
 			continue
@@ -167,5 +172,27 @@ func (s *POSService) Summary(ctx context.Context, now time.Time) (*SalesSummary,
 		})
 	}
 
-	return out, nil
+	return out
+}
+
+// DailySalesRow adalah rekap penjualan satu hari pada laporan rentang tanggal.
+type DailySalesRow struct {
+	Tanggal       string `json:"tanggal"`
+	Total         int64  `json:"total"`
+	JumlahPesanan int    `json:"jumlah_pesanan"`
+	Dibatalkan    int    `json:"dibatalkan"`
+}
+
+// SalesReport adalah laporan penjualan untuk rentang tanggal tertentu.
+type SalesReport struct {
+	Dari           string          `json:"dari"`
+	Sampai         string          `json:"sampai"`
+	TotalPenjualan int64           `json:"total_penjualan"`
+	JumlahPesanan  int             `json:"jumlah_pesanan"`
+	RataRata       int64           `json:"rata_rata"`
+	Dibatalkan     int             `json:"dibatalkan"`
+	PerMetode      []MetodeRow     `json:"per_metode"`
+	PerStatus      map[string]int  `json:"per_status"`
+	ItemTerlaris   []ItemTerlaris  `json:"item_terlaris"`
+	PerHari        []DailySalesRow `json:"per_hari"`
 }

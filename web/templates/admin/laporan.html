@@ -1,0 +1,101 @@
+{{define "admin_laporan"}}<!doctype html>
+<html lang="id">
+{{template "admin_head" .}}
+  <body class="kds-body" data-csrf="{{.CSRF}}">
+    {{template "admin_laporan_content" .}}
+    <script src="/static/js/admin-common.js?v=1" defer></script>
+    <script src="/static/js/admin-laporan.js?v=1" defer></script>
+  </body>
+</html>{{end}}
+
+{{define "admin_laporan_content"}}
+    <div class="kds-shell">
+      {{template "admin_topbar" .}}
+
+      <main class="kds-main">
+        <div class="kds-heading">
+          <h1 class="kds-title">Laporan <em>penjualan</em></h1>
+          <p class="kds-sub"><span id="adm-report-range">{{.Tanggal}}</span> · <span id="adm-report-updated">Memuat…</span></p>
+        </div>
+
+        {{template "admin_tabs" .}}
+
+        <form class="adm-toolbar" id="adm-report-form">
+          <label class="riwayat-date" for="adm-report-from">
+            <span>Dari</span>
+            <input id="adm-report-from" type="date" value="{{.TanggalISO}}" />
+          </label>
+          <label class="riwayat-date" for="adm-report-to">
+            <span>Sampai</span>
+            <input id="adm-report-to" type="date" value="{{.TanggalISO}}" />
+          </label>
+          <button type="submit" class="adm-btn">Terapkan</button>
+          <button type="button" class="pos-link" data-preset="today">Hari ini</button>
+          <button type="button" class="pos-link" data-preset="7">7 hari</button>
+          <button type="button" class="pos-link" data-preset="30">30 hari</button>
+          <button type="button" id="adm-report-export" class="pos-link">Unduh CSV</button>
+        </form>
+
+        <section class="adm-stats" aria-label="Ringkasan laporan">
+          <article class="adm-stat">
+            <span class="adm-stat__label">Total penjualan</span>
+            <strong class="adm-stat__value" id="adm-report-total">Rp0</strong>
+          </article>
+          <article class="adm-stat">
+            <span class="adm-stat__label">Jumlah pesanan</span>
+            <strong class="adm-stat__value" id="adm-report-count">0</strong>
+          </article>
+          <article class="adm-stat">
+            <span class="adm-stat__label">Rata-rata per pesanan</span>
+            <strong class="adm-stat__value" id="adm-report-avg">Rp0</strong>
+          </article>
+          <article class="adm-stat">
+            <span class="adm-stat__label">Dibatalkan</span>
+            <strong class="adm-stat__value" id="adm-report-cancel">0</strong>
+          </article>
+        </section>
+
+        <section class="adm-card">
+          <div class="adm-card__head">
+            <h2 class="adm-card__title">Penjualan per hari</h2>
+            <span class="adm-card__note" id="adm-report-chart-note"></span>
+          </div>
+          <div class="adm-chart" id="adm-report-chart" role="img" aria-label="Grafik penjualan harian"></div>
+          <div class="adm-scroll">
+            <table class="adm-table">
+              <thead><tr><th>Tanggal</th><th class="is-num">Pesanan</th><th class="is-num">Dibatalkan</th><th class="is-num">Total</th></tr></thead>
+              <tbody id="adm-report-days"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="adm-grid">
+          <section class="adm-card">
+            <h2 class="adm-card__title">Metode pembayaran</h2>
+            <table class="adm-table">
+              <thead><tr><th>Metode</th><th class="is-num">Pesanan</th><th class="is-num">Total</th></tr></thead>
+              <tbody id="adm-report-metode"></tbody>
+            </table>
+          </section>
+
+          <section class="adm-card">
+            <h2 class="adm-card__title">Item terlaris</h2>
+            <table class="adm-table">
+              <thead><tr><th>Menu</th><th class="is-num">Terjual</th><th class="is-num">Omzet</th></tr></thead>
+              <tbody id="adm-report-items"></tbody>
+            </table>
+          </section>
+
+          <section class="adm-card">
+            <h2 class="adm-card__title">Status pesanan</h2>
+            <table class="adm-table">
+              <thead><tr><th>Status</th><th class="is-num">Jumlah</th></tr></thead>
+              <tbody id="adm-report-status"></tbody>
+            </table>
+          </section>
+        </div>
+      </main>
+
+      {{template "admin_toast" .}}
+    </div>
+{{end}}

@@ -1,0 +1,90 @@
+{{define "admin"}}<!doctype html>
+<html lang="id">
+{{template "admin_head" .}}
+  <body class="kds-body" data-csrf="{{.CSRF}}">
+    {{template "admin_content" .}}
+    <script src="/static/js/admin-common.js?v=1" defer></script>
+    <script src="/static/js/admin.js?v=2" defer></script>
+  </body>
+</html>{{end}}
+
+{{define "admin_content"}}
+    <div class="kds-shell">
+      {{template "admin_topbar" .}}
+
+      <main class="kds-main">
+        <div class="kds-heading">
+          <h1 class="kds-title">Ringkasan <em>penjualan</em></h1>
+          <p class="kds-sub"><span id="adm-tanggal-label">{{.Tanggal}}</span> · <span id="adm-updated">Memuat…</span></p>
+        </div>
+
+        {{template "admin_tabs" .}}
+
+        <div class="adm-toolbar">
+          <label class="riwayat-date" for="adm-date">
+            <span>Tanggal</span>
+            <input id="adm-date" type="date" value="{{.TanggalISO}}" />
+          </label>
+          <button type="button" id="adm-refresh" class="pos-link">Muat ulang</button>
+          <a href="/admin/laporan" class="pos-link">Buka laporan</a>
+        </div>
+
+        <section class="adm-stats" aria-label="Statistik hari ini">
+          <article class="adm-stat">
+            <span class="adm-stat__label">Total penjualan</span>
+            <strong class="adm-stat__value" id="adm-total">Rp0</strong>
+          </article>
+          <article class="adm-stat">
+            <span class="adm-stat__label">Jumlah pesanan</span>
+            <strong class="adm-stat__value" id="adm-count">0</strong>
+          </article>
+          <article class="adm-stat">
+            <span class="adm-stat__label">Rata-rata per pesanan</span>
+            <strong class="adm-stat__value" id="adm-avg">Rp0</strong>
+          </article>
+          <article class="adm-stat">
+            <span class="adm-stat__label">Dalam antrean</span>
+            <strong class="adm-stat__value" id="adm-queue">0</strong>
+          </article>
+        </section>
+
+        <div class="adm-grid">
+          <section class="adm-card">
+            <h2 class="adm-card__title">Metode pembayaran</h2>
+            <table class="adm-table">
+              <thead><tr><th>Metode</th><th class="is-num">Pesanan</th><th class="is-num">Total</th></tr></thead>
+              <tbody id="adm-metode"></tbody>
+            </table>
+          </section>
+
+          <section class="adm-card">
+            <h2 class="adm-card__title">Item terlaris</h2>
+            <table class="adm-table">
+              <thead><tr><th>Menu</th><th class="is-num">Terjual</th><th class="is-num">Omzet</th></tr></thead>
+              <tbody id="adm-items"></tbody>
+            </table>
+          </section>
+
+          <section class="adm-card">
+            <h2 class="adm-card__title">Status pesanan</h2>
+            <table class="adm-table">
+              <thead><tr><th>Status</th><th class="is-num">Jumlah</th></tr></thead>
+              <tbody id="adm-status"></tbody>
+            </table>
+          </section>
+        </div>
+
+        <section class="adm-card">
+          <h2 class="adm-card__title">Pesanan terbaru</h2>
+          <div class="adm-scroll">
+            <table class="adm-table">
+              <thead><tr><th>No.</th><th>Jam</th><th>Pelanggan</th><th>Bayar</th><th>Status</th><th class="is-num">Total</th></tr></thead>
+              <tbody id="adm-orders"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      {{template "admin_toast" .}}
+    </div>
+{{end}}

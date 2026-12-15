@@ -51,31 +51,42 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	api := handler.NewAPIHandler(db)
 
 	userRepo := repository.NewUserRepository(db)
-	var userStore service.UserStore = userRepo
+	var userStore service.UserStore
+	var staffStore service.StaffStore
 	if db == nil {
 		// Lapis pengaman kedua: staf demo tidak boleh pernah aktif di produksi.
 		if cfg.IsVercel {
 			return nil, errors.New("database wajib tersedia di produksi; staf demo tidak boleh dipakai")
 		}
-		userStore = repository.NewDemoUserRepository()
+		demoUsers := repository.NewDemoUserRepository()
+		userStore = demoUsers
+		staffStore = demoUsers
 		log.Println("database nonaktif: login memakai staf demo in-memory")
+	} else {
+		userStore = userRepo
+		staffStore = userRepo
 	}
 	authService := service.NewAuthService(userStore, cfg.SessionSecret)
 	authHandler := handler.NewAuthHandler(authService, cfg.IsVercel)
 
 	// Produksi memakai PostgreSQL; store in-memory hanya untuk lokal tanpa database.
 	var posStore service.POSStore
+	var adminStore service.AdminStore
 	if db != nil {
 		posStore = repository.NewPostgresPOSStore(db)
+		adminStore = repository.NewPostgresAdminStore(db)
 	} else {
-		posStore = memory.NewStore()
+		store := memory.NewStore()
+		posStore = store
+		adminStore = store
 		log.Println("database nonaktif: menu dan pesanan disimpan in-memory")
 	}
 	posService := service.NewPOSService(posStore)
+	adminService := service.NewAdminService(adminStore, staffStore)
 	kasirHandler := handler.NewKasirHandler(posService)
 	kdsHandler := handler.NewKDSHandler(posService)
 	posAPI := handler.NewPOSHandler(posService)
-	adminHandler := handler.NewAdminHandler(posService)
+	adminHandler := handler.NewAdminHandler(adminService)
 
 	router.GET("/", public.Index)
 	router.GET("/api/status", public.Status)
@@ -100,7 +111,10 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	staff.GET("/kasir/riwayat", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), kasirHandler.Riwayat)
 	staff.GET("/kds/bar", middleware.RequireRole(model.RoleBarista, model.RoleAdmin), kdsHandler.Index(model.StationBar))
 	staff.GET("/kds/dapur", middleware.RequireRole(model.RoleKoki, model.RoleAdmin), kdsHandler.Index(model.StationDapur))
-	staff.GET("/admin", middleware.RequireRole(model.RoleAdmin), adminHandler.Index)
+	staff.GET("/admin", middleware.RequireRole(model.RoleAdmin), adminHandler.Dashboard)
+	staff.GET("/admin/menu", middleware.RequireRole(model.RoleAdmin), adminHandler.MenuPage)
+	staff.GET("/admin/staf", middleware.RequireRole(model.RoleAdmin), adminHandler.StaffPage)
+	staff.GET("/admin/laporan", middleware.RequireRole(model.RoleAdmin), adminHandler.ReportPage)
 
 	// API JSON untuk layar kasir, KDS, dan admin.
 	staff.GET("/api/menu", middleware.RequireRole(model.RoleKasir, model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.Menu)
@@ -109,7 +123,23 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	staff.GET("/api/kds", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.KDS)
 	staff.POST("/api/kds/items/:id/status", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.UpdateItemStatus)
 	staff.POST("/api/orders/:id/status", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.FinishOrder)
-	staff.GET("/api/admin/summary", middleware.RequireRole(model.RoleAdmin), adminHandler.Summary)
+
+	admin := staff.Group("/api/admin", middleware.RequireRole(model.RoleAdmin))
+	admin.GET("/summary", adminHandler.Summary)
+	admin.GET("/menu", adminHandler.AdminMenu)
+	admin.POST("/menu", adminHandler.CreateMenu)
+	admin.PATCH("/menu/:id", adminHandler.UpdateMenu)
+	admin.POST("/menu/:id/status", adminHandler.SetMenuStatus)
+	admin.GET("/categories", adminHandler.Categories)
+	admin.POST("/categories", adminHandler.CreateCategory)
+	admin.PATCH("/categories/:id", adminHandler.UpdateCategory)
+	admin.DELETE("/categories/:id", adminHandler.DeleteCategory)
+	admin.GET("/users", adminHandler.Users)
+	admin.POST("/users", adminHandler.CreateUser)
+	admin.PATCH("/users/:id", adminHandler.UpdateUser)
+	admin.POST("/users/:id/pin", adminHandler.ResetPIN)
+	admin.GET("/reports", adminHandler.Report)
+	admin.GET("/reports/export.csv", adminHandler.ExportReport)
 
 	// Pertahankan respons 404 bawaan Gin agar perilaku situs tidak berubah.
 	router.NoRoute(func(c *gin.Context) {

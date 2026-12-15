@@ -15,9 +15,19 @@ func TestLoadFSMemuatAsetWeb(t *testing.T) {
 		"web/templates/partials/partials.html",
 		"web/templates/public/index.html",
 		"web/templates/auth/login.html",
-		"web/templates/admin/admin.html",
+		"web/templates/admin/partials.html",
+		"web/templates/admin/dashboard.html",
+		"web/templates/admin/menu.html",
+		"web/templates/admin/staf.html",
+		"web/templates/admin/laporan.html",
 		"web/static/css/style.css",
+		"web/static/css/pos.css",
 		"web/static/js/app.js",
+		"web/static/js/admin-common.js",
+		"web/static/js/admin.js",
+		"web/static/js/admin-menu.js",
+		"web/static/js/admin-staf.js",
+		"web/static/js/admin-laporan.js",
 	}
 
 	for _, p := range paths {

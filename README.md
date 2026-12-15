@@ -170,6 +170,38 @@ Endpoint JSON (wajib login):
 | POST | `/api/kds/items/:id/status` | barista, koki, admin |
 | POST | `/api/orders/:id/status` | kasir, admin |
 
+## Dashboard Admin
+
+Admin (`/admin`) kini memiliki empat halaman terpisah:
+
+- `/admin` — ringkasan penjualan harian: total, jumlah pesanan, antrean, metode pembayaran, item terlaris, dan pesanan terbaru. Tanggal bisa diganti dan data hari ini diperbarui otomatis.
+- `/admin/menu` — tambah/ubah menu dan kategori, filter pencarian/status, serta tombol cepat untuk menandai menu **Habis** atau **Nonaktif**. Menu nonaktif tidak muncul di layar kasir.
+- `/admin/staf` — tambah/ubah staf, atur peran dan status aktif, reset PIN 6 digit, serta pencarian/filter peran.
+- `/admin/laporan` — laporan rentang tanggal (preset hari ini/7/30 hari), grafik penjualan harian, rekap metode/status/item terlaris, dan unduh CSV.
+
+Catatan:
+
+- Perubahan harga menu hanya berlaku untuk pesanan baru karena item pesanan menyimpan snapshot harga.
+- Staf nonaktif tidak bisa login. Admin aktif terakhir tidak dapat dinonaktifkan atau diturunkan perannya, dan akun sendiri tidak dapat mengubah peran atau menonaktifkan dirinya.
+- Reset PIN tidak membatalkan sesi yang sudah aktif.
+- Tanpa `DATABASE_URL`, perubahan menu/staf hanya tersimpan in-memory dan hilang saat server restart.
+
+Endpoint admin (wajib login + peran `admin`):
+
+| Metode | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/api/admin/summary?date=YYYY-MM-DD` | Ringkasan penjualan satu hari |
+| GET/POST | `/api/admin/menu` | Daftar seluruh menu / tambah menu |
+| PATCH | `/api/admin/menu/:id` | Ubah menu |
+| POST | `/api/admin/menu/:id/status` | Ubah status `tersedia`/`aktif` |
+| GET/POST | `/api/admin/categories` | Daftar / tambah kategori |
+| PATCH/DELETE | `/api/admin/categories/:id` | Ubah / hapus kategori |
+| GET/POST | `/api/admin/users` | Daftar / tambah staf |
+| PATCH | `/api/admin/users/:id` | Ubah staf |
+| POST | `/api/admin/users/:id/pin` | Reset PIN staf |
+| GET | `/api/admin/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` | Laporan rentang tanggal |
+| GET | `/api/admin/reports/export.csv?from=&to=` | Unduh CSV pesanan |
+
 ## Deploy ke Vercel
 
 - `vercel.json` menetapkan `"framework": "go"`.
@@ -194,6 +226,9 @@ Endpoint JSON (wajib login):
 | GET | `/kasir/pesanan` | Pesanan aktif (pantau status); kasir/admin |
 | GET | `/kasir/riwayat` | Riwayat pesanan per tanggal; kasir/admin |
 | GET | `/admin` | Dashboard ringkasan admin; wajib login + peran admin |
+| GET | `/admin/menu` | Kelola menu dan kategori; admin |
+| GET | `/admin/staf` | Kelola staf dan reset PIN; admin |
+| GET | `/admin/laporan` | Laporan penjualan + ekspor CSV; admin |
 | GET | `/kds/bar` | Layar barista; wajib login + peran barista/admin |
 | GET | `/kds/dapur` | Layar koki; wajib login + peran koki/admin |
 | GET | `/api/menu` | Menu + opsi + meja (JSON) |

@@ -1,0 +1,135 @@
+{{define "admin_menu"}}<!doctype html>
+<html lang="id">
+{{template "admin_head" .}}
+  <body class="kds-body" data-csrf="{{.CSRF}}">
+    {{template "admin_menu_content" .}}
+    <script src="/static/js/admin-common.js?v=1" defer></script>
+    <script src="/static/js/admin-menu.js?v=1" defer></script>
+  </body>
+</html>{{end}}
+
+{{define "admin_menu_content"}}
+    <div class="kds-shell">
+      {{template "admin_topbar" .}}
+
+      <main class="kds-main">
+        <div class="kds-heading">
+          <h1 class="kds-title">Kelola <em>menu</em></h1>
+          <p class="kds-sub"><span>{{.Tanggal}}</span> · <span id="adm-menu-updated">Memuat…</span></p>
+        </div>
+
+        {{template "admin_tabs" .}}
+
+        <div class="adm-toolbar">
+          <label class="adm-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input id="adm-menu-search" type="search" placeholder="Cari nama menu…" autocomplete="off" />
+          </label>
+          <select id="adm-menu-filter-kategori" class="adm-select" aria-label="Filter kategori">
+            <option value="">Semua kategori</option>
+          </select>
+          <select id="adm-menu-filter-status" class="adm-select" aria-label="Filter status">
+            <option value="">Semua status</option>
+            <option value="tersedia">Tersedia</option>
+            <option value="habis">Habis</option>
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif">Nonaktif</option>
+          </select>
+          <button type="button" id="adm-menu-add" class="adm-btn">Tambah menu</button>
+        </div>
+
+        <section class="adm-card">
+          <div class="adm-card__head">
+            <h2 class="adm-card__title">Daftar menu</h2>
+            <span class="adm-card__note" id="adm-menu-count"></span>
+          </div>
+          <div class="adm-scroll">
+            <table class="adm-table">
+              <thead>
+                <tr>
+                  <th>Menu</th>
+                  <th>Kategori</th>
+                  <th class="is-num">Harga</th>
+                  <th>Stasiun</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="adm-menu-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="adm-card">
+          <div class="adm-card__head">
+            <h2 class="adm-card__title">Kategori</h2>
+            <span class="adm-card__note" id="adm-cat-count"></span>
+          </div>
+          <form class="adm-cat-add" id="adm-cat-form">
+            <input id="adm-cat-nama" class="adm-input" type="text" placeholder="Nama kategori baru" maxlength="60" required />
+            <input id="adm-cat-urutan" class="adm-input adm-input--num" type="number" min="0" max="9999" value="0" aria-label="Urutan" />
+            <button type="submit" class="adm-btn">Tambah kategori</button>
+          </form>
+          <div id="adm-cat-list" class="adm-cat-list"></div>
+        </section>
+      </main>
+
+      <div class="adm-modal" id="adm-menu-modal" hidden>
+        <div class="adm-modal__overlay" data-close-modal></div>
+        <form class="adm-modal__dialog" id="adm-menu-form">
+          <div class="adm-modal__head">
+            <h2 id="adm-menu-modal-title">Tambah menu</h2>
+            <button type="button" class="adm-icon-btn" data-close-modal aria-label="Tutup">×</button>
+          </div>
+
+          <input type="hidden" id="adm-menu-id" />
+          <div class="adm-form-grid">
+            <label class="adm-field adm-field--full">
+              <span>Nama menu</span>
+              <input id="adm-menu-nama" type="text" maxlength="80" required />
+            </label>
+            <label class="adm-field">
+              <span>Kategori</span>
+              <select id="adm-menu-kategori" required></select>
+            </label>
+            <label class="adm-field">
+              <span>Stasiun</span>
+              <select id="adm-menu-station">
+                <option value="bar">Bar</option>
+                <option value="dapur">Dapur</option>
+              </select>
+            </label>
+            <label class="adm-field">
+              <span>Harga</span>
+              <input id="adm-menu-harga" type="number" min="0" max="100000000" step="500" required />
+            </label>
+            <label class="adm-field">
+              <span>Gambar URL</span>
+              <input id="adm-menu-gambar" type="text" maxlength="500" placeholder="/static/img/MenuItem/..." />
+            </label>
+            <label class="adm-field adm-field--full">
+              <span>Deskripsi</span>
+              <textarea id="adm-menu-deskripsi" rows="3" maxlength="500"></textarea>
+            </label>
+            <label class="adm-switch">
+              <input type="checkbox" id="adm-menu-tersedia" checked />
+              <span class="adm-switch__track" aria-hidden="true"></span>
+              <span>Tersedia</span>
+            </label>
+            <label class="adm-switch">
+              <input type="checkbox" id="adm-menu-aktif" checked />
+              <span class="adm-switch__track" aria-hidden="true"></span>
+              <span>Aktif</span>
+            </label>
+          </div>
+
+          <div class="adm-modal__foot">
+            <button type="button" class="pos-link" data-close-modal>Batal</button>
+            <button type="submit" class="adm-btn" id="adm-menu-submit">Simpan</button>
+          </div>
+        </form>
+      </div>
+
+      {{template "admin_toast" .}}
+    </div>
+{{end}}

@@ -1,0 +1,128 @@
+{{define "admin_staf"}}<!doctype html>
+<html lang="id">
+{{template "admin_head" .}}
+  <body class="kds-body" data-csrf="{{.CSRF}}">
+    {{template "admin_staf_content" .}}
+    <script src="/static/js/admin-common.js?v=1" defer></script>
+    <script src="/static/js/admin-staf.js?v=1" defer></script>
+  </body>
+</html>{{end}}
+
+{{define "admin_staf_content"}}
+    <div class="kds-shell">
+      {{template "admin_topbar" .}}
+
+      <main class="kds-main">
+        <div class="kds-heading">
+          <h1 class="kds-title">Kelola <em>staf</em></h1>
+          <p class="kds-sub"><span>{{.Tanggal}}</span> · <span id="adm-staf-updated">Memuat…</span></p>
+        </div>
+
+        {{template "admin_tabs" .}}
+
+        <div class="adm-toolbar">
+          <label class="adm-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input id="adm-staf-search" type="search" placeholder="Cari nama atau username…" autocomplete="off" />
+          </label>
+          <select id="adm-staf-filter" class="adm-select" aria-label="Filter peran">
+            <option value="">Semua peran</option>
+            <option value="admin">Admin</option>
+            <option value="kasir">Kasir</option>
+            <option value="barista">Barista</option>
+            <option value="koki">Koki</option>
+          </select>
+          <button type="button" id="adm-staf-add" class="adm-btn">Tambah staf</button>
+        </div>
+
+        <section class="adm-card">
+          <div class="adm-card__head">
+            <h2 class="adm-card__title">Daftar staf</h2>
+            <span class="adm-card__note" id="adm-staf-count"></span>
+          </div>
+          <div class="adm-scroll">
+            <table class="adm-table">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>Username</th>
+                  <th>Peran</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="adm-staf-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <div class="adm-modal" id="adm-staf-modal" hidden>
+        <div class="adm-modal__overlay" data-close-modal></div>
+        <form class="adm-modal__dialog" id="adm-staf-form">
+          <div class="adm-modal__head">
+            <h2 id="adm-staf-modal-title">Tambah staf</h2>
+            <button type="button" class="adm-icon-btn" data-close-modal aria-label="Tutup">×</button>
+          </div>
+
+          <input type="hidden" id="adm-staf-id" />
+          <div class="adm-form-grid">
+            <label class="adm-field adm-field--full">
+              <span>Nama lengkap</span>
+              <input id="adm-staf-nama" type="text" maxlength="80" required />
+            </label>
+            <label class="adm-field">
+              <span>Username</span>
+              <input id="adm-staf-username" type="text" maxlength="32" pattern="[a-z0-9][a-z0-9._-]{2,31}" required />
+            </label>
+            <label class="adm-field">
+              <span>Peran</span>
+              <select id="adm-staf-role">
+                <option value="kasir">Kasir</option>
+                <option value="barista">Barista</option>
+                <option value="koki">Koki</option>
+                <option value="admin">Admin</option>
+              </select>
+            </label>
+            <label class="adm-field adm-field--full" id="adm-staf-pin-field">
+              <span>PIN awal (6 digit)</span>
+              <input id="adm-staf-pin" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" />
+              <small class="adm-hint">Wajib saat membuat staf baru.</small>
+            </label>
+            <label class="adm-switch">
+              <input type="checkbox" id="adm-staf-aktif" checked />
+              <span class="adm-switch__track" aria-hidden="true"></span>
+              <span>Aktif</span>
+            </label>
+          </div>
+
+          <div class="adm-modal__foot">
+            <button type="button" class="pos-link" data-close-modal>Batal</button>
+            <button type="submit" class="adm-btn" id="adm-staf-submit">Simpan</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="adm-modal" id="adm-pin-modal" hidden>
+        <div class="adm-modal__overlay" data-close-modal></div>
+        <form class="adm-modal__dialog adm-modal__dialog--sm" id="adm-pin-form">
+          <div class="adm-modal__head">
+            <h2>Reset PIN</h2>
+            <button type="button" class="adm-icon-btn" data-close-modal aria-label="Tutup">×</button>
+          </div>
+          <p class="adm-modal__note">PIN baru untuk <strong id="adm-pin-user">staf</strong>.</p>
+          <input type="hidden" id="adm-pin-id" />
+          <label class="adm-field">
+            <span>PIN baru (6 digit)</span>
+            <input id="adm-pin-value" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required autocomplete="new-password" />
+          </label>
+          <div class="adm-modal__foot">
+            <button type="button" class="pos-link" data-close-modal>Batal</button>
+            <button type="submit" class="adm-btn">Simpan PIN</button>
+          </div>
+        </form>
+      </div>
+
+      {{template "admin_toast" .}}
+    </div>
+{{end}}

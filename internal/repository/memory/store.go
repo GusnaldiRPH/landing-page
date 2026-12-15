@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"landing-page-pkl/internal/model"
+	"landing-page-pkl/internal/repository"
 )
 
 var wib = time.FixedZone("WIB", 7*60*60)
@@ -29,17 +30,46 @@ type Store struct {
 	nextOptionRowID int64
 	nextPaymentID   int64
 	nextLogID       int64
+	nextCategoryID  int64
+	nextMenuItemID  int64
 }
 
 // NewStore membuat store in-memory berisi menu demo.
 func NewStore() *Store {
 	store := &Store{counters: map[string]int{}}
 	store.seed()
+	for _, category := range store.categories {
+		if category.ID > store.nextCategoryID {
+			store.nextCategoryID = category.ID
+		}
+	}
+	for _, detail := range store.items {
+		if detail.Item.ID > store.nextMenuItemID {
+			store.nextMenuItemID = detail.Item.ID
+		}
+	}
 	return store
 }
 
-// Menu mengembalikan salinan data menu.
+// Menu mengembalikan salinan data menu aktif untuk layar POS.
 func (s *Store) Menu(_ context.Context) (model.MenuData, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	items := make([]model.MenuItemDetail, 0, len(s.items))
+	for _, detail := range s.items {
+		if detail.Item.Aktif {
+			items = append(items, detail)
+		}
+	}
+	return cloneMenu(model.MenuData{
+		Categories: s.categories,
+		Items:      items,
+		Tables:     s.tables,
+	}), nil
+}
+
+// AdminMenu mengembalikan seluruh menu termasuk yang nonaktif.
+func (s *Store) AdminMenu(_ context.Context) (model.MenuData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return cloneMenu(model.MenuData{
@@ -47,6 +77,128 @@ func (s *Store) Menu(_ context.Context) (model.MenuData, error) {
 		Items:      s.items,
 		Tables:     s.tables,
 	}), nil
+}
+
+// CreateCategory menambahkan kategori baru.
+func (s *Store) CreateCategory(_ context.Context, nama string, urutan int) (model.Category, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, category := range s.categories {
+		if category.Nama == nama {
+			return model.Category{}, repository.ErrDuplicate
+		}
+	}
+	s.nextCategoryID++
+	category := model.Category{ID: s.nextCategoryID, Nama: nama, Urutan: urutan}
+	s.categories = append(s.categories, category)
+	return category, nil
+}
+
+// UpdateCategory mengubah kategori.
+func (s *Store) UpdateCategory(_ context.Context, id int64, nama string, urutan int) (model.Category, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i, category := range s.categories {
+		if category.ID != id {
+			continue
+		}
+		for _, other := range s.categories {
+			if other.ID != id && other.Nama == nama {
+				return model.Category{}, repository.ErrDuplicate
+			}
+		}
+		s.categories[i].Nama = nama
+		s.categories[i].Urutan = urutan
+		return s.categories[i], nil
+	}
+	return model.Category{}, repository.ErrNotFound
+}
+
+// DeleteCategory menghapus kategori yang belum dipakai menu.
+func (s *Store) DeleteCategory(_ context.Context, id int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	index := -1
+	for i, category := range s.categories {
+		if category.ID == id {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return repository.ErrNotFound
+	}
+	for _, detail := range s.items {
+		if detail.Item.CategoryID == id {
+			return repository.ErrInUse
+		}
+	}
+	s.categories = append(s.categories[:index], s.categories[index+1:]...)
+	return nil
+}
+
+// CreateMenuItem menyimpan menu baru tanpa grup opsi.
+func (s *Store) CreateMenuItem(_ context.Context, item model.MenuItem) (model.MenuItem, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.nextMenuItemID++
+	item.ID = s.nextMenuItemID
+	s.items = append(s.items, model.MenuItemDetail{Item: item, Groups: []model.OptionGroupDetail{}})
+	return item, nil
+}
+
+// UpdateMenuItem mengubah data menu dan mempertahankan grup opsinya.
+func (s *Store) UpdateMenuItem(_ context.Context, item model.MenuItem) (model.MenuItem, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i := range s.items {
+		if s.items[i].Item.ID != item.ID {
+			continue
+		}
+		s.items[i].Item = item
+		return item, nil
+	}
+	return model.MenuItem{}, repository.ErrNotFound
+}
+
+// SetMenuItemStatus mengubah status tersedia dan/atau aktif menu.
+func (s *Store) SetMenuItemStatus(_ context.Context, id int64, tersedia, aktif *bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i := range s.items {
+		if s.items[i].Item.ID != id {
+			continue
+		}
+		if tersedia != nil {
+			s.items[i].Item.Tersedia = *tersedia
+		}
+		if aktif != nil {
+			s.items[i].Item.Aktif = *aktif
+		}
+		return nil
+	}
+	return repository.ErrNotFound
+}
+
+// OrdersBetween mengembalikan pesanan pada rentang tanggal (YYYY-MM-DD, WIB).
+func (s *Store) OrdersBetween(_ context.Context, from, to string) ([]*model.OrderRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	out := make([]*model.OrderRecord, 0)
+	for _, rec := range s.orders {
+		key := tanggalKey(rec.Order.Tanggal)
+		if key >= from && key <= to {
+			out = append(out, cloneOrder(rec))
+		}
+	}
+	return out, nil
 }
 
 // PeekNomor mengembalikan nomor urut berikutnya tanpa menaikkan counter.

@@ -53,6 +53,12 @@ func (s *PostgresPOSStore) each(ctx context.Context, query string, args []any, s
 
 // Menu mengambil kategori, menu beserta grup opsi, dan meja.
 func (s *PostgresPOSStore) Menu(ctx context.Context) (model.MenuData, error) {
+	return s.menu(ctx, true)
+}
+
+// menu memuat data menu. onlyActive=true hanya mengambil menu aktif untuk POS;
+// false dipakai dashboard admin agar menu nonaktif tetap terlihat.
+func (s *PostgresPOSStore) menu(ctx context.Context, onlyActive bool) (model.MenuData, error) {
 	data := model.MenuData{
 		Categories: []model.Category{},
 		Items:      []model.MenuItemDetail{},
@@ -105,11 +111,15 @@ func (s *PostgresPOSStore) Menu(ctx context.Context) (model.MenuData, error) {
 		return data, fmt.Errorf("query grup opsi: %w", err)
 	}
 
-	err = s.each(ctx, `
+	query := `
 		SELECT id, category_id, nama, deskripsi, harga, station, tersedia, aktif, gambar_url
-		FROM menu_items
-		WHERE aktif = TRUE
-		ORDER BY id`, nil, func(rows pgx.Rows) error {
+		FROM menu_items`
+	if onlyActive {
+		query += ` WHERE aktif = TRUE`
+	}
+	query += ` ORDER BY id`
+
+	err = s.each(ctx, query, nil, func(rows pgx.Rows) error {
 		var m model.MenuItem
 		if err := rows.Scan(&m.ID, &m.CategoryID, &m.Nama, &m.Deskripsi, &m.Harga, &m.Station, &m.Tersedia, &m.Aktif, &m.GambarURL); err != nil {
 			return err

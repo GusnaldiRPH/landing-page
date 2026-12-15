@@ -1,0 +1,57 @@
+{{define "admin_head"}}
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>{{.Title}}</title>
+
+    <link rel="icon" type="image/png" href="/static/img/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+    <link rel="stylesheet" href="/static/css/style.css?v=19" />
+    <link rel="stylesheet" href="/static/css/pos.css?v=7" />
+  </head>
+{{end}}
+
+{{define "admin_topbar"}}
+      <header class="kds-topbar">
+        <div class="kds-brand">
+          <a href="/admin" class="kds-brand__logo" aria-label="Dashboard admin">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+          </a>
+          <span class="kds-brand__text">
+            <span class="kds-brand__title">Kedai Rimbun</span>
+            <span class="kds-brand__sub">Dashboard Admin</span>
+          </span>
+        </div>
+
+        <div class="kds-meta">
+          <a href="/kds/bar" class="adm-toplink">Layar Bar</a>
+          <a href="/kds/dapur" class="adm-toplink">Layar Dapur</a>
+          <span class="kds-clock" data-clock>--.-- WIB</span>
+          <span class="kds-user">{{.Greeting}}, {{.User.Nama}}</span>
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}" />
+            <button type="submit" class="kds-logout" title="Keluar">Keluar</button>
+          </form>
+        </div>
+      </header>
+{{end}}
+
+{{define "admin_tabs"}}
+        <nav class="adm-tabs" aria-label="Menu admin">
+          <a href="/admin" class="adm-tab {{if eq .Active "ringkasan"}}is-active{{end}}"{{if eq .Active "ringkasan"}} aria-current="page"{{end}}>Ringkasan</a>
+          <a href="/admin/menu" class="adm-tab {{if eq .Active "menu"}}is-active{{end}}"{{if eq .Active "menu"}} aria-current="page"{{end}}>Menu</a>
+          <a href="/admin/staf" class="adm-tab {{if eq .Active "staf"}}is-active{{end}}"{{if eq .Active "staf"}} aria-current="page"{{end}}>Staf</a>
+          <a href="/admin/laporan" class="adm-tab {{if eq .Active "laporan"}}is-active{{end}}"{{if eq .Active "laporan"}} aria-current="page"{{end}}>Laporan</a>
+        </nav>
+{{end}}
+
+{{define "admin_toast"}}
+      <div class="pos-toast" id="adm-toast" role="status" aria-live="polite"></div>
+{{end}}
