@@ -8,22 +8,22 @@ const (
 
 // Category mewakili kategori menu.
 type Category struct {
-	ID     int64
-	Nama   string
-	Urutan int
+	ID     int64  `json:"id"`
+	Nama   string `json:"nama"`
+	Urutan int    `json:"urutan"`
 }
 
 // MenuItem mewakili satu menu beserta stasiun penyiapannya.
 type MenuItem struct {
-	ID         int64
-	CategoryID int64
-	Nama       string
-	Deskripsi  string
-	Harga      int64
-	Station    string
-	Tersedia   bool
-	Aktif      bool
-	GambarURL  string
+	ID         int64  `json:"id"`
+	CategoryID int64  `json:"kategori_id"`
+	Nama       string `json:"nama"`
+	Deskripsi  string `json:"deskripsi"`
+	Harga      int64  `json:"harga"`
+	Station    string `json:"station"`
+	Tersedia   bool   `json:"tersedia"`
+	Aktif      bool   `json:"aktif"`
+	GambarURL  string `json:"gambar"`
 }
 
 // OptionGroup mengelompokkan pilihan tambahan untuk sebuah menu.

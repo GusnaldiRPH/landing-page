@@ -133,6 +133,9 @@ func TestAdminMenuCRUD(t *testing.T) {
 	if err := json.Unmarshal(cat.Body.Bytes(), &category); err != nil {
 		t.Fatalf("respons kategori: %v", err)
 	}
+	if category.ID == 0 || !strings.Contains(cat.Body.String(), `"nama"`) || strings.Contains(cat.Body.String(), `"Nama"`) {
+		t.Fatalf("respons kategori tidak konsisten: %s", cat.Body.String())
+	}
 
 	body := `{"nama":"Es Kopi Baru","kategori_id":` + jsonNumber(category.ID) + `,"deskripsi":"Enak","harga":21000,"station":"bar","gambar":"/static/img/MenuItem/americano.png","tersedia":true,"aktif":true}`
 	item := doJSON(t, r, http.MethodPost, "/api/admin/menu", body)
