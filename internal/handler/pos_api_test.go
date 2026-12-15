@@ -1,12 +1,14 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -36,6 +38,7 @@ func newPOSAPIRouter(t *testing.T) (*gin.Engine, *service.POSService) {
 	r := gin.New()
 	r.GET("/api/menu", withUser(kasir), h.Menu)
 	r.POST("/api/orders", withUser(kasir), h.CreateOrder)
+	r.GET("/api/orders", withUser(kasir), h.Orders)
 	r.GET("/api/kds", withUser(barista), h.KDS)
 	r.POST("/api/kds/items/:id/status", withUser(barista), h.UpdateItemStatus)
 	r.POST("/api/orders/:id/status", withUser(kasir), h.FinishOrder)
@@ -191,5 +194,81 @@ func TestAPICreateOrderUangKurang(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "kurang") {
 		t.Errorf("body = %s, want pesan uang kurang", w.Body.String())
+	}
+}
+
+func TestAPIOrdersAktifDanRiwayat(t *testing.T) {
+	r, svc := newPOSAPIRouter(t)
+
+	created, err := svc.CreateOrder(context.Background(), service.CreateOrderInput{
+		Metode:   model.PaymentMethodTunai,
+		Diterima: 50000,
+		Items:    []service.CreateOrderItemInput{{MenuItemID: 1, Qty: 2, OptionIDs: []int64{3, 6}}},
+	}, 2)
+	if err != nil {
+		t.Fatalf("CreateOrder = %v", err)
+	}
+
+	aktif := doJSON(t, r, http.MethodGet, "/api/orders?scope=active", "")
+	if aktif.Code != http.StatusOK {
+		t.Fatalf("GET pesanan aktif = %d, want 200: %s", aktif.Code, aktif.Body.String())
+	}
+	var list struct {
+		Scope  string `json:"scope"`
+		Orders []struct {
+			OrderID int64                   `json:"order_id"`
+			Status  string                  `json:"status"`
+			Total   int64                   `json:"total"`
+			Items   []service.OrderItemView `json:"items"`
+		} `json:"orders"`
+		Ringkasan json.RawMessage `json:"ringkasan"`
+	}
+	if err := json.Unmarshal(aktif.Body.Bytes(), &list); err != nil {
+		t.Fatalf("respons aktif bukan JSON valid: %v", err)
+	}
+	if list.Scope != service.OrderScopeActive || len(list.Orders) != 1 {
+		t.Fatalf("respons aktif = %+v, want 1 pesanan aktif", list)
+	}
+	if list.Orders[0].OrderID != created.OrderID || list.Orders[0].Total != created.Total {
+		t.Errorf("pesanan aktif = %+v, want id %d total %d", list.Orders[0], created.OrderID, created.Total)
+	}
+	if len(list.Orders[0].Items) != 1 || len(list.Orders[0].Items[0].Opsi) != 2 {
+		t.Errorf("item aktif = %+v, want 1 item dengan 2 opsi", list.Orders[0].Items)
+	}
+	if string(list.Ringkasan) != "" && string(list.Ringkasan) != "null" {
+		t.Errorf("ringkasan aktif = %s, want kosong", list.Ringkasan)
+	}
+
+	hari := time.Now().In(time.FixedZone("WIB", 7*60*60)).Format("2006-01-02")
+	riwayat := doJSON(t, r, http.MethodGet, "/api/orders?scope=history&date="+hari, "")
+	if riwayat.Code != http.StatusOK {
+		t.Fatalf("GET riwayat = %d, want 200: %s", riwayat.Code, riwayat.Body.String())
+	}
+	var history struct {
+		Tanggal   string            `json:"tanggal"`
+		Orders    []json.RawMessage `json:"orders"`
+		Ringkasan struct {
+			JumlahPesanan int   `json:"jumlah_pesanan"`
+			Total         int64 `json:"total"`
+			Tunai         int64 `json:"tunai"`
+			QRIS          int64 `json:"qris"`
+			Dibatalkan    int   `json:"dibatalkan"`
+		} `json:"ringkasan"`
+	}
+	if err := json.Unmarshal(riwayat.Body.Bytes(), &history); err != nil {
+		t.Fatalf("respons riwayat bukan JSON valid: %v", err)
+	}
+	if history.Tanggal != hari || len(history.Orders) != 1 {
+		t.Fatalf("riwayat = %+v, want tanggal %s dengan 1 pesanan", history, hari)
+	}
+	if history.Ringkasan.JumlahPesanan != 1 || history.Ringkasan.Total != created.Total || history.Ringkasan.Tunai != created.Total {
+		t.Errorf("ringkasan = %+v, want 1 pesanan tunai %d", history.Ringkasan, created.Total)
+	}
+
+	if w := doJSON(t, r, http.MethodGet, "/api/orders?scope=semua", ""); w.Code != http.StatusBadRequest {
+		t.Errorf("scope tidak valid = %d, want 400", w.Code)
+	}
+	if w := doJSON(t, r, http.MethodGet, "/api/orders?scope=history&date=2026-02-31", ""); w.Code != http.StatusBadRequest {
+		t.Errorf("tanggal tidak valid = %d, want 400", w.Code)
 	}
 }

@@ -24,9 +24,17 @@ var (
 	ErrStatusTidakValid     = errors.New("status tidak valid")
 	ErrItemTidakDitemukan   = errors.New("item pesanan tidak ditemukan")
 	ErrOrderTidakDitemukan  = errors.New("pesanan tidak ditemukan")
+	ErrScopeTidakValid      = errors.New("scope pesanan tidak valid")
+	ErrTanggalTidakValid    = errors.New("tanggal tidak valid")
 
 	// ErrPenyimpanan dipakai untuk kegagalan database. Detailnya hanya untuk log.
 	ErrPenyimpanan = errors.New("penyimpanan data gagal")
+)
+
+// Scope daftar pesanan pada layar kasir.
+const (
+	OrderScopeActive  = "active"
+	OrderScopeHistory = "history"
 )
 
 var wib = time.FixedZone("WIB", 7*60*60)
@@ -92,6 +100,51 @@ type CreateOrderResult struct {
 	Kembalian  int64  `json:"kembalian"`
 	Metode     string `json:"metode"`
 	Status     string `json:"status"`
+}
+
+// OrderItemView adalah satu item pesanan pada daftar pesanan kasir.
+type OrderItemView struct {
+	ID       int64    `json:"id"`
+	Nama     string   `json:"nama"`
+	Qty      int      `json:"qty"`
+	Harga    int64    `json:"harga"`
+	Subtotal int64    `json:"subtotal"`
+	Catatan  string   `json:"catatan,omitempty"`
+	Station  string   `json:"station"`
+	Status   string   `json:"status"`
+	Opsi     []string `json:"opsi"`
+}
+
+// OrderView adalah satu pesanan lengkap untuk halaman pesanan dan riwayat.
+type OrderView struct {
+	OrderID       int64           `json:"order_id"`
+	NomorLabel    string          `json:"nomor_label"`
+	Tipe          string          `json:"tipe"`
+	NamaPelanggan string          `json:"nama_pelanggan"`
+	Status        string          `json:"status"`
+	Total         int64           `json:"total"`
+	Metode        string          `json:"metode"`
+	DibuatPada    time.Time       `json:"dibuat_pada"`
+	SelesaiPada   *time.Time      `json:"selesai_pada,omitempty"`
+	Items         []OrderItemView `json:"items"`
+}
+
+// OrderSummary adalah ringkasan pesanan satu tanggal pada halaman riwayat.
+type OrderSummary struct {
+	Tanggal       string `json:"tanggal"`
+	JumlahPesanan int    `json:"jumlah_pesanan"`
+	Total         int64  `json:"total"`
+	Tunai         int64  `json:"tunai"`
+	QRIS          int64  `json:"qris"`
+	Dibatalkan    int    `json:"dibatalkan"`
+}
+
+// OrderList adalah respons daftar pesanan untuk layar kasir.
+type OrderList struct {
+	Scope     string        `json:"scope"`
+	Tanggal   string        `json:"tanggal,omitempty"`
+	Orders    []OrderView   `json:"orders"`
+	Ringkasan *OrderSummary `json:"ringkasan,omitempty"`
 }
 
 // KDSItem adalah satu item yang harus disiapkan di stasiun.
@@ -253,6 +306,45 @@ func (s *POSService) CreateOrder(ctx context.Context, in CreateOrderInput, kasir
 	}
 	result.OrderID = rec.Order.ID
 	return result, nil
+}
+
+// ListOrders mengembalikan pesanan aktif atau seluruh pesanan pada satu tanggal.
+func (s *POSService) ListOrders(ctx context.Context, scope, tanggal string) (*OrderList, error) {
+	scope = strings.TrimSpace(scope)
+	if scope == "" {
+		scope = OrderScopeActive
+	}
+
+	switch scope {
+	case OrderScopeActive:
+		recs, err := s.store.ActiveOrders(ctx)
+		if err != nil {
+			return nil, storageErr(err)
+		}
+		return &OrderList{Scope: scope, Orders: buildOrderViews(recs)}, nil
+
+	case OrderScopeHistory:
+		hari := strings.TrimSpace(tanggal)
+		if hari == "" {
+			hari = tanggalKey(time.Now().In(wib))
+		}
+		if _, err := time.ParseInLocation("2006-01-02", hari, wib); err != nil {
+			return nil, ErrTanggalTidakValid
+		}
+		recs, err := s.store.OrdersByDate(ctx, hari)
+		if err != nil {
+			return nil, storageErr(err)
+		}
+		return &OrderList{
+			Scope:     scope,
+			Tanggal:   hari,
+			Orders:    buildOrderViews(recs),
+			Ringkasan: ringkasanPesanan(hari, recs),
+		}, nil
+
+	default:
+		return nil, ErrScopeTidakValid
+	}
 }
 
 // ItemStation mengembalikan stasiun penyiapan sebuah item pesanan.
@@ -451,6 +543,93 @@ func kdsOrder(rec *model.OrderRecord, items []KDSItem) KDSOrder {
 		DibuatPada:    rec.Order.DibuatPada,
 		Items:         items,
 	}
+}
+
+func buildOrderViews(recs []*model.OrderRecord) []OrderView {
+	views := make([]OrderView, 0, len(recs))
+	for _, rec := range recs {
+		if rec == nil || rec.Order == nil {
+			continue
+		}
+		views = append(views, orderView(rec))
+	}
+
+	sort.SliceStable(views, func(i, j int) bool {
+		if views[i].DibuatPada.Equal(views[j].DibuatPada) {
+			return views[i].OrderID > views[j].OrderID
+		}
+		return views[i].DibuatPada.After(views[j].DibuatPada)
+	})
+	return views
+}
+
+func orderView(rec *model.OrderRecord) OrderView {
+	items := make([]OrderItemView, 0, len(rec.Lines))
+	for _, line := range rec.Lines {
+		if line.Item == nil {
+			continue
+		}
+		opsi := make([]string, 0, len(line.Options))
+		for _, option := range line.Options {
+			opsi = append(opsi, option.NamaSnapshot)
+		}
+		harga := line.HargaSatuan()
+		items = append(items, OrderItemView{
+			ID:       line.Item.ID,
+			Nama:     line.Item.NamaSnapshot,
+			Qty:      line.Item.Qty,
+			Harga:    harga,
+			Subtotal: harga * int64(line.Item.Qty),
+			Catatan:  line.Item.Catatan,
+			Station:  line.Item.Station,
+			Status:   line.Item.Status,
+			Opsi:     opsi,
+		})
+	}
+
+	metode := ""
+	if rec.Payment != nil {
+		metode = rec.Payment.Metode
+	}
+	return OrderView{
+		OrderID:       rec.Order.ID,
+		NomorLabel:    rec.Order.NomorLabel,
+		Tipe:          rec.Order.Tipe,
+		NamaPelanggan: rec.Order.NamaPelanggan,
+		Status:        rec.Order.Status,
+		Total:         rec.Order.Total,
+		Metode:        metode,
+		DibuatPada:    rec.Order.DibuatPada,
+		SelesaiPada:   rec.Order.SelesaiPada,
+		Items:         items,
+	}
+}
+
+func ringkasanPesanan(tanggal string, recs []*model.OrderRecord) *OrderSummary {
+	out := &OrderSummary{Tanggal: tanggal}
+	for _, rec := range recs {
+		if rec == nil || rec.Order == nil {
+			continue
+		}
+		out.JumlahPesanan++
+
+		if rec.Order.Status == model.OrderStatusDibatalkan {
+			out.Dibatalkan++
+			continue
+		}
+
+		out.Total += rec.Order.Total
+		if rec.Payment == nil {
+			continue
+		}
+		switch rec.Payment.Metode {
+		case model.PaymentMethodTunai:
+			out.Tunai += rec.Payment.Jumlah
+		case model.PaymentMethodQRIS:
+			out.QRIS += rec.Payment.Jumlah
+		}
+	}
+	return out
 }
 
 func labelNomor(nomor int) string {

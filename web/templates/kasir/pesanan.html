@@ -1,0 +1,42 @@
+{{define "pesanan_content"}}
+    <div class="pos-shell" data-csrf="{{.CSRF}}">
+      {{template "kasir_topbar" .}}
+
+      <div class="pos-main">
+        <section class="pos-page">
+          <div class="pos-page__head">
+            <div>
+              <h1 class="font-display text-2xl font-medium">Pesanan <em class="font-normal">aktif</em></h1>
+              <p class="pos-page__sub">{{.Tanggal}} · <span id="pesanan-updated">Memuat…</span></p>
+            </div>
+            <div class="pos-page__actions">
+              <span class="adm-badge adm-badge--dibayar" id="pesanan-total">0 aktif</span>
+              <a href="/kasir/riwayat" class="pos-link">Buka riwayat</a>
+            </div>
+          </div>
+
+          <section class="adm-stats" aria-label="Ringkasan pesanan aktif">
+            <article class="adm-stat">
+              <span class="adm-stat__label">Pesanan aktif</span>
+              <strong class="adm-stat__value" id="pesanan-aktif">0</strong>
+            </article>
+            <article class="adm-stat">
+              <span class="adm-stat__label">Siap diambil</span>
+              <strong class="adm-stat__value" id="pesanan-siap">0</strong>
+            </article>
+            <article class="adm-stat">
+              <span class="adm-stat__label">Sedang disiapkan</span>
+              <strong class="adm-stat__value" id="pesanan-proses">0</strong>
+            </article>
+          </section>
+
+          <div class="orders-list" id="pesanan-list" aria-live="polite"></div>
+          <p class="orders-empty" id="pesanan-empty" hidden>Belum ada pesanan aktif saat ini.</p>
+        </section>
+
+        {{template "kasir_rail" .}}
+      </div>
+    </div>
+
+    <div class="pos-toast" id="pos-toast" role="status" aria-live="polite"></div>
+{{end}}

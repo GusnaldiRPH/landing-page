@@ -96,6 +96,8 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	staff := router.Group("/")
 	staff.Use(middleware.CSRF(cfg.IsVercel), middleware.Auth(authService))
 	staff.GET("/kasir", middleware.RequireRole(model.RoleKasir), kasirHandler.Index)
+	staff.GET("/kasir/pesanan", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), kasirHandler.Pesanan)
+	staff.GET("/kasir/riwayat", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), kasirHandler.Riwayat)
 	staff.GET("/kds/bar", middleware.RequireRole(model.RoleBarista, model.RoleAdmin), kdsHandler.Index(model.StationBar))
 	staff.GET("/kds/dapur", middleware.RequireRole(model.RoleKoki, model.RoleAdmin), kdsHandler.Index(model.StationDapur))
 	staff.GET("/admin", middleware.RequireRole(model.RoleAdmin), adminHandler.Index)
@@ -103,6 +105,7 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	// API JSON untuk layar kasir, KDS, dan admin.
 	staff.GET("/api/menu", middleware.RequireRole(model.RoleKasir, model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.Menu)
 	staff.POST("/api/orders", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.CreateOrder)
+	staff.GET("/api/orders", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.Orders)
 	staff.GET("/api/kds", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.KDS)
 	staff.POST("/api/kds/items/:id/status", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.UpdateItemStatus)
 	staff.POST("/api/orders/:id/status", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.FinishOrder)

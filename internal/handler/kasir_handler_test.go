@@ -84,3 +84,72 @@ func TestKasirPageTanpaUser(t *testing.T) {
 		t.Errorf("Location = %q, want /login", got)
 	}
 }
+
+func TestKasirPesananDanRiwayatPage(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tmpl := newHandlerTemplates(t)
+	user := &model.User{ID: 2, Nama: "Naya", Role: model.RoleKasir, Aktif: true}
+	h := NewKasirHandler(newPOSService())
+
+	r := gin.New()
+	r.SetHTMLTemplate(tmpl)
+	withUser := func(handler gin.HandlerFunc) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			c.Set(middleware.ContextUserKey, user)
+			c.Set(middleware.CSRFContextKey, "test-csrf")
+			handler(c)
+		}
+	}
+	r.GET("/kasir/pesanan", withUser(h.Pesanan))
+	r.GET("/kasir/riwayat", withUser(h.Riwayat))
+
+	pesanan := httptest.NewRecorder()
+	r.ServeHTTP(pesanan, httptest.NewRequest(http.MethodGet, "/kasir/pesanan", nil))
+	if pesanan.Code != http.StatusOK {
+		t.Fatalf("GET /kasir/pesanan = %d, want 200", pesanan.Code)
+	}
+	for _, want := range []string{"Pesanan", "Buka riwayat", `id="pesanan-list"`, `href="/kasir/riwayat"`, "test-csrf"} {
+		if !strings.Contains(pesanan.Body.String(), want) {
+			t.Errorf("halaman pesanan tidak memuat %q", want)
+		}
+	}
+
+	riwayat := httptest.NewRecorder()
+	r.ServeHTTP(riwayat, httptest.NewRequest(http.MethodGet, "/kasir/riwayat", nil))
+	if riwayat.Code != http.StatusOK {
+		t.Fatalf("GET /kasir/riwayat = %d, want 200", riwayat.Code)
+	}
+	for _, want := range []string{"Riwayat", "Daftar pesanan", `id="riwayat-date"`, `href="/kasir/pesanan"`, "test-csrf"} {
+		if !strings.Contains(riwayat.Body.String(), want) {
+			t.Errorf("halaman riwayat tidak memuat %q", want)
+		}
+	}
+}
+
+func TestKasirPesananAdmin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tmpl := newHandlerTemplates(t)
+	user := &model.User{ID: 1, Nama: "Admin Kedai", Role: model.RoleAdmin, Aktif: true}
+	h := NewKasirHandler(newPOSService())
+
+	r := gin.New()
+	r.SetHTMLTemplate(tmpl)
+	r.GET("/kasir/pesanan", func(c *gin.Context) {
+		c.Set(middleware.ContextUserKey, user)
+		c.Set(middleware.CSRFContextKey, "test-csrf")
+		h.Pesanan(c)
+	})
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/kasir/pesanan", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /kasir/pesanan admin = %d, want 200", w.Code)
+	}
+	for _, want := range []string{"Ruang Kerja Admin", "Dashboard", `href="/admin"`, "Admin Kedai"} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("halaman admin tidak memuat %q", want)
+		}
+	}
+}

@@ -57,7 +57,7 @@ Setelah mengubah file di `web/`, restart server karena aset di-embed saat proses
 Halaman internal memakai akun staf di tabel `users` dan cookie sesi bertanda tangan. Login memakai PIN 6 digit.
 
 - Buka `http://localhost:8080/login` untuk masuk.
-- Setelah PIN benar, staf diarahkan sesuai peran: `kasir` ke `/kasir`, `barista` ke `/kds/bar`, `koki` ke `/kds/dapur`, dan `admin` ke `/staff` (halaman sementara).
+- Setelah PIN benar, staf diarahkan sesuai peran: `kasir` ke `/kasir`, `barista` ke `/kds/bar`, `koki` ke `/kds/dapur`, dan `admin` ke `/admin`.
 - Peran yang tersedia: `admin`, `kasir`, `barista`, dan `koki`.
 - Cookie sesi `kedai_session` berlaku 8 jam, `HttpOnly`, `SameSite=Lax`, dan `Secure` di produksi.
 - Form login/logout memakai token CSRF double-submit melalui cookie `kedai_csrf`.
@@ -89,7 +89,7 @@ Setelah database terhubung, `/healthz` mengembalikan `ok db=up`. Bila database d
 
 ## Akun Staf & PIN
 
-Staf masuk lewat layar PIN 6 digit di `/login`. PIN disimpan sebagai hash bcrypt pada kolom `users.pin_hash`; tidak ada lagi kolom password. Setelah PIN cocok, staf diarahkan sesuai peran (`kasir` ke `/kasir`, `barista` ke `/kds/bar`, `koki` ke `/kds/dapur`, `admin` ke `/staff`).
+Staf masuk lewat layar PIN 6 digit di `/login`. PIN disimpan sebagai hash bcrypt pada kolom `users.pin_hash`; tidak ada lagi kolom password. Setelah PIN cocok, staf diarahkan sesuai peran (`kasir` ke `/kasir`, `barista` ke `/kds/bar`, `koki` ke `/kds/dapur`, `admin` ke `/admin`).
 
 Seed `002_seed.sql` membuat empat staf demo:
 
@@ -150,11 +150,12 @@ Alur operasional saat ini:
 2. Tombol **Kirim ke Barista** membuat pesanan dan **mencatat pembayaran lunas** sekaligus (tunai menghitung kembalian; QRIS dianggap lunas sebesar total).
 3. Item otomatis masuk antrean KDS sesuai stasiun (`bar` atau `dapur`).
 4. Barista/koki membuka `/kds/bar` atau `/kds/dapur`, menekan **Proses** lalu **Siap**. Saat semua item siap, status pesanan menjadi `siap`.
-5. Kasir/admin dapat menandai pesanan `selesai` lewat API.
+5. Kasir/admin dapat memantau pesanan aktif di `/kasir/pesanan` (polling otomatis) dan membuka `/kasir/riwayat` untuk melihat seluruh pesanan pada tanggal tertentu beserta ringkasan penjualan.
+6. Kasir/admin dapat menandai pesanan `selesai` lewat API setelah pesanan `siap`.
 
 Catatan tahap ini:
 
-- Menu dan pesanan disimpan **in-memory** (hilang saat server restart), karena database belum dipakai. Saat DB siap, implementasi store tinggal ditukar.
+- Bila `DATABASE_URL` tersedia, menu dan pesanan disimpan di PostgreSQL. Tanpa database (atau saat DB lokal tidak terjangkau), aplikasi memakai store **in-memory** sehingga data hilang saat server restart.
 - Data menu in-memory dan seed `002_seed.sql` sudah disamakan dengan mockup kasir.
 - API JSON memakai sesi staf + token CSRF melalui header `X-CSRF-Token`.
 
@@ -164,6 +165,7 @@ Endpoint JSON (wajib login):
 | --- | --- | --- |
 | GET | `/api/menu` | kasir, barista, koki, admin |
 | POST | `/api/orders` | kasir, admin |
+| GET | `/api/orders?scope=active\|history&date=YYYY-MM-DD` | kasir, admin |
 | GET | `/api/kds?station=bar\|dapur` | barista, koki, admin |
 | POST | `/api/kds/items/:id/status` | barista, koki, admin |
 | POST | `/api/orders/:id/status` | kasir, admin |
@@ -187,15 +189,20 @@ Endpoint JSON (wajib login):
 | GET | `/login` | Layar login PIN staf |
 | POST | `/login` | Proses PIN dan pemasangan cookie sesi |
 | POST | `/logout` | Hapus cookie sesi dan CSRF |
-| GET | `/staff` | Dashboard staf sementara (admin); wajib login |
+| GET | `/staff` | Redirect lama ke `/admin` |
 | GET | `/kasir` | Layar kasir; wajib login + peran kasir |
+| GET | `/kasir/pesanan` | Pesanan aktif (pantau status); kasir/admin |
+| GET | `/kasir/riwayat` | Riwayat pesanan per tanggal; kasir/admin |
+| GET | `/admin` | Dashboard ringkasan admin; wajib login + peran admin |
 | GET | `/kds/bar` | Layar barista; wajib login + peran barista/admin |
 | GET | `/kds/dapur` | Layar koki; wajib login + peran koki/admin |
 | GET | `/api/menu` | Menu + opsi + meja (JSON) |
 | POST | `/api/orders` | Buat pesanan + pembayaran + kirim ke KDS |
+| GET | `/api/orders` | Pesanan aktif atau riwayat per tanggal (JSON) |
 | GET | `/api/kds` | Antrean KDS per stasiun |
 | POST | `/api/kds/items/:id/status` | Ubah status item (`diproses`/`siap`) |
 | POST | `/api/orders/:id/status` | Tandai pesanan selesai |
+| GET | `/api/admin/summary` | Ringkasan penjualan hari ini (admin) |
 | GET | `/static/` | File statis (CSS, JS, gambar) |
 
 ## Struktur Proyek
@@ -250,8 +257,8 @@ Pemeriksaan visual landing dilakukan pada viewport 390px dan 1366px.
 
 - `.gitignore` mengabaikan `*.exe`, `.env`, dan file environment lokal.
 - PIN seed adalah nilai demo; ganti sebelum produksi.
-- `/staff` adalah halaman sementara untuk admin. `/kasir`, `/kds/bar`, dan `/kds/dapur` sudah tersedia; panel admin menyusul.
-- Menu dan pesanan saat ini disimpan in-memory (mode demo); persistensi ke PostgreSQL menyusul.
+- `/staff` kini redirect ke dashboard admin di `/admin`. Layar `/kasir`, `/kasir/pesanan`, `/kasir/riwayat`, `/kds/bar`, dan `/kds/dapur` sudah tersedia.
+- Menu dan pesanan memakai PostgreSQL saat `DATABASE_URL` tersedia; mode in-memory hanya dipakai lokal tanpa database.
 - Sesi disimpan pada cookie bertanda tangan; logout menghapus cookie, tetapi token yang sudah dicuri tetap berlaku sampai kedaluwarsa.
 - `SESSION_SECRET` wajib diganti di produksi; nilainya minimal 32 karakter dan tidak boleh memakai nilai contoh.
 - Cache file statis diatur 1 jam melalui middleware `cacheStatic`.

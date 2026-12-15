@@ -41,6 +41,8 @@ type kasirPageData struct {
 	CSRF       string
 	Greeting   string
 	Tanggal    string
+	TanggalISO string
+	Active     string
 	NomorLabel string
 	Categories []string
 	Menu       []kasirMenu
@@ -75,10 +77,42 @@ func (h *KasirHandler) Index(c *gin.Context) {
 		CSRF:       middleware.CSRFFor(c),
 		Greeting:   greeting(now),
 		Tanggal:    formatTanggal(now),
+		TanggalISO: now.Format("2006-01-02"),
+		Active:     "menu",
 		NomorLabel: nomorLabel,
 		Categories: kategoriList(menu),
 		Menu:       buildKasirMenu(menu),
 		MenuJSON:   template.JS(menuJSON),
+	})
+}
+
+// Pesanan merender daftar pesanan aktif untuk kasir dan admin.
+func (h *KasirHandler) Pesanan(c *gin.Context) {
+	h.renderDaftar(c, "pos_pesanan", "Pesanan — Kedai Rimbun", "pesanan")
+}
+
+// Riwayat merender riwayat pesanan satu tanggal untuk kasir dan admin.
+func (h *KasirHandler) Riwayat(c *gin.Context) {
+	h.renderDaftar(c, "pos_riwayat", "Riwayat — Kedai Rimbun", "riwayat")
+}
+
+func (h *KasirHandler) renderDaftar(c *gin.Context, templateName, title, active string) {
+	user, ok := middleware.UserFromContext(c)
+	if !ok {
+		c.Redirect(http.StatusFound, "/login")
+		return
+	}
+
+	now := time.Now().In(wib)
+	c.Header("Cache-Control", "no-store")
+	c.HTML(http.StatusOK, templateName, kasirPageData{
+		Title:      title,
+		User:       user,
+		CSRF:       middleware.CSRFFor(c),
+		Greeting:   greeting(now),
+		Tanggal:    formatTanggal(now),
+		TanggalISO: now.Format("2006-01-02"),
+		Active:     active,
 	})
 }
 

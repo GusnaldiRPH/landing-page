@@ -116,7 +116,7 @@ func TestRuteAuth(t *testing.T) {
 		t.Errorf("redirect /staff = %q, want /admin", got)
 	}
 
-	for _, path := range []string{"/kasir", "/admin", "/kds/bar", "/kds/dapur"} {
+	for _, path := range []string{"/kasir", "/kasir/pesanan", "/kasir/riwayat", "/admin", "/kds/bar", "/kds/dapur"} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 		if w.Code != http.StatusFound {
@@ -128,7 +128,7 @@ func TestRuteAuth(t *testing.T) {
 		}
 	}
 
-	for _, path := range []string{"/api/menu", "/api/admin/summary"} {
+	for _, path := range []string{"/api/menu", "/api/orders", "/api/admin/summary"} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 		if w.Code != http.StatusUnauthorized {

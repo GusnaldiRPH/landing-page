@@ -228,3 +228,110 @@ func TestUpdateItemStatusValidasi(t *testing.T) {
 		t.Errorf("err = %v, want ErrStatusTidakValid", err)
 	}
 }
+
+func TestListOrdersAktifDanRiwayat(t *testing.T) {
+	mem := memory.NewStore()
+	svc := NewPOSService(mem)
+	ctx := context.Background()
+
+	pertama, err := svc.CreateOrder(ctx, CreateOrderInput{
+		Metode:   model.PaymentMethodTunai,
+		Diterima: 50000,
+		Items:    []CreateOrderItemInput{{MenuItemID: 1, Qty: 2, OptionIDs: []int64{3, 6}}},
+	}, 2)
+	if err != nil {
+		t.Fatalf("CreateOrder pertama = %v", err)
+	}
+	kedua, err := svc.CreateOrder(ctx, CreateOrderInput{
+		Metode:   model.PaymentMethodQRIS,
+		Diterima: 18000,
+		Items:    []CreateOrderItemInput{{MenuItemID: 7, Qty: 1}},
+	}, 2)
+	if err != nil {
+		t.Fatalf("CreateOrder kedua = %v", err)
+	}
+
+	rec, err := mem.FindOrder(ctx, pertama.OrderID)
+	if err != nil || rec == nil {
+		t.Fatalf("FindOrder = %v, %v", rec, err)
+	}
+	for _, line := range rec.Lines {
+		if _, err := svc.UpdateItemStatus(ctx, line.Item.ID, model.OrderItemStatusSiap); err != nil {
+			t.Fatalf("UpdateItemStatus = %v", err)
+		}
+	}
+	if _, err := svc.FinishOrder(ctx, pertama.OrderID); err != nil {
+		t.Fatalf("FinishOrder = %v", err)
+	}
+
+	now := time.Now().In(wib)
+	dibatalkan := &model.OrderRecord{
+		Order: &model.Order{
+			Tanggal:    now,
+			NomorUrut:  99,
+			NomorLabel: "KSR-099",
+			Status:     model.OrderStatusDibatalkan,
+			Total:      20000,
+			DibuatPada: now,
+		},
+		Lines: []model.OrderLine{{
+			Item: &model.OrderItem{NamaSnapshot: "Menu batal", HargaSnapshot: 20000, Qty: 1, Status: model.OrderItemStatusSiap},
+		}},
+	}
+	if err := mem.SaveOrder(ctx, dibatalkan); err != nil {
+		t.Fatalf("SaveOrder dibatalkan = %v", err)
+	}
+
+	aktif, err := svc.ListOrders(ctx, OrderScopeActive, "")
+	if err != nil {
+		t.Fatalf("ListOrders aktif = %v", err)
+	}
+	if len(aktif.Orders) != 1 || aktif.Orders[0].OrderID != kedua.OrderID {
+		t.Fatalf("pesanan aktif = %+v, want hanya order kedua", aktif.Orders)
+	}
+	if aktif.Ringkasan != nil {
+		t.Errorf("ringkasan aktif = %+v, want nil", aktif.Ringkasan)
+	}
+
+	riwayat, err := svc.ListOrders(ctx, OrderScopeHistory, tanggalKey(now))
+	if err != nil {
+		t.Fatalf("ListOrders riwayat = %v", err)
+	}
+	if len(riwayat.Orders) != 3 {
+		t.Fatalf("jumlah riwayat = %d, want 3", len(riwayat.Orders))
+	}
+	if riwayat.Ringkasan == nil {
+		t.Fatal("ringkasan riwayat nil")
+	}
+	ringkasan := riwayat.Ringkasan
+	if ringkasan.JumlahPesanan != 3 || ringkasan.Dibatalkan != 1 {
+		t.Errorf("ringkasan = %+v, want 3 pesanan dan 1 dibatalkan", ringkasan)
+	}
+	if want := pertama.Total + kedua.Total; ringkasan.Total != want {
+		t.Errorf("total = %d, want %d", ringkasan.Total, want)
+	}
+	if ringkasan.Tunai != pertama.Total || ringkasan.QRIS != kedua.Total {
+		t.Errorf("tunai/qris = %d/%d, want %d/%d", ringkasan.Tunai, ringkasan.QRIS, pertama.Total, kedua.Total)
+	}
+
+	for _, order := range riwayat.Orders {
+		if order.OrderID != pertama.OrderID {
+			continue
+		}
+		if len(order.Items) != 1 || order.Items[0].Qty != 2 || len(order.Items[0].Opsi) != 2 {
+			t.Errorf("item riwayat = %+v, want qty 2 dengan 2 opsi", order.Items)
+		}
+	}
+}
+
+func TestListOrdersValidasi(t *testing.T) {
+	svc := newTestPOS()
+	ctx := context.Background()
+
+	if _, err := svc.ListOrders(ctx, "semua", ""); !errors.Is(err, ErrScopeTidakValid) {
+		t.Errorf("scope err = %v, want ErrScopeTidakValid", err)
+	}
+	if _, err := svc.ListOrders(ctx, OrderScopeHistory, "2026-02-31"); !errors.Is(err, ErrTanggalTidakValid) {
+		t.Errorf("tanggal err = %v, want ErrTanggalTidakValid", err)
+	}
+}

@@ -1,0 +1,75 @@
+{{define "riwayat_content"}}
+    <div class="pos-shell" data-csrf="{{.CSRF}}">
+      {{template "kasir_topbar" .}}
+
+      <div class="pos-main">
+        <section class="pos-page">
+          <div class="pos-page__head">
+            <div>
+              <h1 class="font-display text-2xl font-medium">Riwayat <em class="font-normal">pesanan</em></h1>
+              <p class="pos-page__sub"><span id="riwayat-tanggal">{{.Tanggal}}</span> · <span id="riwayat-updated">Memuat…</span></p>
+            </div>
+            <div class="pos-page__actions riwayat-filter">
+              <label class="riwayat-date" for="riwayat-date">
+                <span>Tanggal</span>
+                <input id="riwayat-date" type="date" value="{{.TanggalISO}}" max="{{.TanggalISO}}" />
+              </label>
+              <button type="button" id="riwayat-refresh" class="pos-link">Muat ulang</button>
+              <a href="/kasir/pesanan" class="pos-link">Pesanan aktif</a>
+            </div>
+          </div>
+
+          <section class="adm-stats" aria-label="Ringkasan riwayat">
+            <article class="adm-stat">
+              <span class="adm-stat__label">Total penjualan</span>
+              <strong class="adm-stat__value" id="riwayat-total">Rp0</strong>
+            </article>
+            <article class="adm-stat">
+              <span class="adm-stat__label">Pesanan</span>
+              <strong class="adm-stat__value" id="riwayat-jumlah">0</strong>
+            </article>
+            <article class="adm-stat">
+              <span class="adm-stat__label">Tunai</span>
+              <strong class="adm-stat__value" id="riwayat-tunai">Rp0</strong>
+            </article>
+            <article class="adm-stat">
+              <span class="adm-stat__label">QRIS</span>
+              <strong class="adm-stat__value" id="riwayat-qris">Rp0</strong>
+            </article>
+            <article class="adm-stat">
+              <span class="adm-stat__label">Dibatalkan</span>
+              <strong class="adm-stat__value" id="riwayat-batal">0</strong>
+            </article>
+          </section>
+
+          <section class="adm-card">
+            <div class="adm-card__head">
+              <h2 class="adm-card__title">Daftar pesanan</h2>
+              <span class="adm-card__note" id="riwayat-jumlah-label"></span>
+            </div>
+            <div class="adm-scroll">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th>No.</th>
+                    <th>Jam</th>
+                    <th>Pelanggan</th>
+                    <th>Tipe</th>
+                    <th>Item</th>
+                    <th>Bayar</th>
+                    <th>Status</th>
+                    <th class="is-num">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="riwayat-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        {{template "kasir_rail" .}}
+      </div>
+    </div>
+
+    <div class="pos-toast" id="pos-toast" role="status" aria-live="polite"></div>
+{{end}}
