@@ -1,5 +1,7 @@
 package model
 
+import "fmt"
+
 // Stasiun penyiapan menu sesuai CHECK constraint pada tabel menu_items/order_items.
 const (
 	StationBar   = "bar"
@@ -24,6 +26,29 @@ type MenuItem struct {
 	Tersedia   bool   `json:"tersedia"`
 	Aktif      bool   `json:"aktif"`
 	GambarURL  string `json:"gambar"`
+
+	// GambarAda menandakan menu memiliki foto di tabel menu_images.
+	// GambarVersi berubah setiap kali foto diganti, dipakai sebagai query
+	// cache-busting pada URL gambar.
+	GambarAda   bool  `json:"gambar_db"`
+	GambarVersi int64 `json:"-"`
+}
+
+// GambarSrc mengembalikan URL gambar yang dipakai klien. Foto dari database
+// diutamakan; bila belum ada, jatuh ke GambarURL lama (mis. seed statis).
+func (m MenuItem) GambarSrc() string {
+	if m.GambarAda {
+		return fmt.Sprintf("/media/menu/%d?v=%d", m.ID, m.GambarVersi)
+	}
+	return m.GambarURL
+}
+
+// MenuImage adalah foto menu yang disimpan sebagai byte di database.
+type MenuImage struct {
+	MenuItemID int64
+	Mime       string
+	Data       []byte
+	DiubahPada int64
 }
 
 // OptionGroup mengelompokkan pilihan tambahan untuk sebuah menu.

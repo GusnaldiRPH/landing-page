@@ -201,6 +201,44 @@
     });
   }
 
+  function upload(path, formData) {
+    var headers = { Accept: "application/json" };
+    if (csrfToken()) {
+      headers["X-CSRF-Token"] = csrfToken();
+    }
+    return fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: headers,
+      body: formData,
+    }).then(function (response) {
+      if (response.status === 401) {
+        var next = window.location.pathname + window.location.search;
+        window.location.href = "/login?next=" + encodeURIComponent(next);
+        throw new Error("sesi berakhir");
+      }
+      return response.text().then(function (text) {
+        var data = null;
+        if (text) {
+          try {
+            data = JSON.parse(text);
+          } catch (err) {
+            data = null;
+          }
+        }
+        if (!response.ok) {
+          var message = (data && data.error) || "Permintaan gagal (" + response.status + ")";
+          var error = new Error(message);
+          error.status = response.status;
+          error.data = data;
+          throw error;
+        }
+        return data;
+      });
+    });
+  }
+
   var clockEls = document.querySelectorAll("[data-clock]");
   function updateClock() {
     var text = timeFormatter.format(new Date()).replace(":", ".") + " WIB";
@@ -229,6 +267,7 @@
     setText: setText,
     toast: toast,
     request: request,
+    upload: upload,
     openModal: openModal,
     closeModal: closeModal,
   };

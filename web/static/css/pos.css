@@ -1959,6 +1959,26 @@ a.adm-tab.is-active:hover {
   text-transform: none;
 }
 
+.adm-gambar-preview {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1px solid #e2dccd;
+  border-radius: 12px;
+  background-color: #faf8f3;
+  margin-bottom: 8px;
+}
+
+.adm-field input[type="file"] {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #4a5347;
+}
+
 .adm-switch {
   display: inline-flex;
   align-items: center;

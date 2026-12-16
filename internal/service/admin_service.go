@@ -33,6 +33,8 @@ type AdminStore interface {
 	CreateMenuItem(ctx context.Context, item model.MenuItem) (model.MenuItem, error)
 	UpdateMenuItem(ctx context.Context, item model.MenuItem) (model.MenuItem, error)
 	SetMenuItemStatus(ctx context.Context, id int64, tersedia, aktif *bool) error
+	SaveMenuImage(ctx context.Context, menuItemID int64, mime string, data []byte) error
+	DeleteMenuImage(ctx context.Context, menuItemID int64) error
 	OrdersBetween(ctx context.Context, from, to string) ([]*model.OrderRecord, error)
 }
 
@@ -221,6 +223,11 @@ func (s *AdminService) prepareMenuItem(ctx context.Context, id int64, in MenuIte
 		item.ID = existing.ID
 		tersedia = existing.Tersedia
 		aktif = existing.Aktif
+		// Foto kini diunggah terpisah; pertahankan path gambar lama sebagai
+		// cadangan bila formulir tidak mengirimkannya.
+		if gambar == "" {
+			item.GambarURL = existing.GambarURL
+		}
 	}
 	if in.Tersedia != nil {
 		tersedia = *in.Tersedia
@@ -295,6 +302,32 @@ func validateCategory(in CategoryInput) (string, int, error) {
 		return "", 0, adminValid("urutan kategori harus 0-9999")
 	}
 	return nama, in.Urutan, nil
+}
+
+// UploadMenuImage memvalidasi lalu menyimpan foto menu ke database.
+func (s *AdminService) UploadMenuImage(ctx context.Context, id int64, data []byte) (string, error) {
+	if id <= 0 {
+		return "", ErrAdminTidakDitemukan
+	}
+	mime, err := validasiGambar(data)
+	if err != nil {
+		return "", adminValid("%s", err.Error())
+	}
+	if err := s.store.SaveMenuImage(ctx, id, mime, data); err != nil {
+		return "", mapAdminStoreError(err)
+	}
+	return mime, nil
+}
+
+// DeleteMenuImage menghapus foto menu dari database.
+func (s *AdminService) DeleteMenuImage(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return ErrAdminTidakDitemukan
+	}
+	if err := s.store.DeleteMenuImage(ctx, id); err != nil {
+		return mapAdminStoreError(err)
+	}
+	return nil
 }
 
 // Users mengembalikan seluruh staf.

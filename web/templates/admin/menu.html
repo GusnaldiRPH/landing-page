@@ -3,8 +3,8 @@
 {{template "admin_head" .}}
   <body class="kds-body" data-csrf="{{.CSRF}}">
     {{template "admin_menu_content" .}}
-    <script src="/static/js/admin-common.js?v=1" defer></script>
-    <script src="/static/js/admin-menu.js?v=1" defer></script>
+    <script src="/static/js/admin-common.js?v=2" defer></script>
+    <script src="/static/js/admin-menu.js?v=2" defer></script>
   </body>
 </html>{{end}}
 
@@ -103,10 +103,15 @@
               <span>Harga</span>
               <input id="adm-menu-harga" type="number" min="0" max="100000000" step="500" required />
             </label>
-            <label class="adm-field">
-              <span>Gambar URL</span>
-              <input id="adm-menu-gambar" type="text" maxlength="500" placeholder="/static/img/MenuItem/..." />
+            <label class="adm-field adm-field--full">
+              <span>Foto menu</span>
+              <input id="adm-menu-gambar" type="file" accept="image/jpeg,image/png,image/webp" />
+              <small class="adm-hint">JPEG, PNG, atau WebP. Foto besar otomatis dikompres sebelum diunggah.</small>
             </label>
+            <div class="adm-field adm-field--full" id="adm-menu-gambar-preview-wrap" hidden>
+              <img id="adm-menu-gambar-preview" class="adm-gambar-preview" alt="Pratinjau foto menu" />
+              <button type="button" class="adm-btn adm-btn--small adm-btn--danger" id="adm-menu-gambar-hapus">Hapus foto</button>
+            </div>
             <label class="adm-field adm-field--full">
               <span>Deskripsi</span>
               <textarea id="adm-menu-deskripsi" rows="3" maxlength="500"></textarea>

@@ -144,7 +144,7 @@ func buildKasirMenu(menu model.MenuData) []kasirMenu {
 			HargaLabel: rupiah(detail.Item.Harga),
 			Station:    detail.Item.Station,
 			Kategori:   kategori[detail.Item.CategoryID],
-			Gambar:     detail.Item.GambarURL,
+			Gambar:     detail.Item.GambarSrc(),
 		})
 	}
 	return out

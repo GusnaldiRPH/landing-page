@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"errors"
 	"html/template"
 	"io/fs"
@@ -87,10 +88,18 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	kdsHandler := handler.NewKDSHandler(posService)
 	posAPI := handler.NewPOSHandler(posService)
 	adminHandler := handler.NewAdminHandler(adminService)
+	mediaHandler := handler.NewMediaHandler(posService)
+
+	if db != nil {
+		if err := backfillMenuImages(context.Background(), posStore, content); err != nil {
+			log.Printf("backfill gambar menu dilewati: %v", err)
+		}
+	}
 
 	router.GET("/", public.Index)
 	router.GET("/api/status", public.Status)
 	router.GET("/healthz", api.Healthz)
+	router.GET("/media/menu/:id", mediaHandler.MenuImage)
 
 	auth := router.Group("/")
 	auth.Use(middleware.CSRF(cfg.IsVercel))
@@ -130,6 +139,8 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	admin.POST("/menu", adminHandler.CreateMenu)
 	admin.PATCH("/menu/:id", adminHandler.UpdateMenu)
 	admin.POST("/menu/:id/status", adminHandler.SetMenuStatus)
+	admin.POST("/menu/:id/image", adminHandler.UploadMenuImage)
+	admin.DELETE("/menu/:id/image", adminHandler.DeleteMenuImage)
 	admin.GET("/categories", adminHandler.Categories)
 	admin.POST("/categories", adminHandler.CreateCategory)
 	admin.PATCH("/categories/:id", adminHandler.UpdateCategory)
@@ -147,6 +158,40 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	})
 
 	return router, nil
+}
+
+// backfillMenuImages menyalin foto seed dari aset embed ke tabel menu_images
+// untuk menu yang masih menunjuk path statis. Idempoten: hanya mengisi yang
+// belum punya foto database, sehingga aman dijalankan tiap start.
+func backfillMenuImages(ctx context.Context, store service.POSStore, content fs.FS) error {
+	saver, ok := store.(interface {
+		BackfillMenuImage(ctx context.Context, gambarURL, mime string, data []byte) error
+	})
+	if !ok {
+		return nil
+	}
+
+	dir := "web/static/img/MenuItem"
+	entries, err := fs.ReadDir(content, dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		path := dir + "/" + entry.Name()
+		data, err := fs.ReadFile(content, path)
+		if err != nil {
+			log.Printf("backfill gambar %s: %v", path, err)
+			continue
+		}
+		mime := http.DetectContentType(data)
+		if err := saver.BackfillMenuImage(ctx, "/static/img/MenuItem/"+entry.Name(), mime, data); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // securityHeaders menambahkan header keamanan dasar ke semua respons.

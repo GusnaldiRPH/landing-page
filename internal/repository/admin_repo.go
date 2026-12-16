@@ -160,6 +160,16 @@ func (s *PostgresAdminStore) SetMenuItemStatus(ctx context.Context, id int64, te
 	return nil
 }
 
+// SaveMenuImage menyimpan atau mengganti foto menu.
+func (s *PostgresAdminStore) SaveMenuImage(ctx context.Context, menuItemID int64, mime string, data []byte) error {
+	return s.pos.SaveMenuImage(ctx, menuItemID, mime, data)
+}
+
+// DeleteMenuImage menghapus foto menu.
+func (s *PostgresAdminStore) DeleteMenuImage(ctx context.Context, menuItemID int64) error {
+	return s.pos.DeleteMenuImage(ctx, menuItemID)
+}
+
 // OrdersBetween memuat pesanan pada rentang tanggal (YYYY-MM-DD, WIB).
 func (s *PostgresAdminStore) OrdersBetween(ctx context.Context, from, to string) ([]*model.OrderRecord, error) {
 	return s.pos.loadRecords(ctx, `o.tanggal BETWEEN $1::date AND $2::date`, from, to)

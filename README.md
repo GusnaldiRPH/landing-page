@@ -73,16 +73,19 @@ Siapkan database PostgreSQL kosong (Supabase, Neon, atau lokal). Jalankan migras
 ```powershell
 psql $env:DATABASE_URL -f internal/database/migrations/001_init.sql
 psql $env:DATABASE_URL -f internal/database/migrations/002_seed.sql
+psql $env:DATABASE_URL -f internal/database/migrations/003_menu_images.sql
 ```
 
-Di Supabase/Neon, buka SQL Editor lalu tempel isi `001_init.sql` terlebih dahulu, kemudian `002_seed.sql`.
+Di Supabase/Neon, buka SQL Editor lalu tempel isi `001_init.sql` terlebih dahulu, kemudian `002_seed.sql`, lalu `003_menu_images.sql`.
 
 > Catatan: skema `users` kini memakai kolom `pin_hash` (bukan `password_hash`). Jika sebelumnya sudah pernah menjalankan migrasi versi lama, buat ulang database (drop tabel) lalu jalankan `001_init.sql` dan `002_seed.sql` kembali.
 
 Migrasi membuat:
 
-- Tabel `users`, `categories`, `menu_items`, `option_groups`, `options`, `menu_item_option_groups`, `dining_tables`, `orders`, `order_items`, `order_item_options`, `payments`, `order_status_logs`, dan `daily_counters`.
+- Tabel `users`, `categories`, `menu_items`, `option_groups`, `options`, `menu_item_option_groups`, `dining_tables`, `orders`, `order_items`, `order_item_options`, `payments`, `order_status_logs`, `daily_counters`, dan `menu_images` (foto menu tersimpan sebagai byte di database).
 - Indeks dan CHECK constraint untuk peran, stasiun, tipe pesanan, status, serta nilai uang.
+
+Saat start dengan database tersedia, aplikasi menyalin foto seed dari `web/static/img/MenuItem` ke `menu_images` untuk menu yang belum punya foto database (idempoten). Foto yang diunggah lewat admin menggantikan path statis dan disajikan dari `/media/menu/:id`.
 - Fungsi `next_daily_number(p_tanggal DATE)` yang memakai `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` agar nomor urut harian tetap unik meskipun beberapa kasir menyimpan bersamaan.
 
 Setelah database terhubung, `/healthz` mengembalikan `ok db=up`. Bila database dikonfigurasi tetapi tidak dapat dihubungi, endpoint mengembalikan HTTP 503 dengan pesan error. Di lokal, saat start aplikasi mengecek koneksi sekali; bila gagal, aplikasi memakai mode demo in-memory (di produksi tetap memakai database agar gangguan tidak diam-diam beralih ke akun demo).
@@ -194,6 +197,8 @@ Endpoint admin (wajib login + peran `admin`):
 | GET/POST | `/api/admin/menu` | Daftar seluruh menu / tambah menu |
 | PATCH | `/api/admin/menu/:id` | Ubah menu |
 | POST | `/api/admin/menu/:id/status` | Ubah status `tersedia`/`aktif` |
+| POST | `/api/admin/menu/:id/image` | Unggah/ganti foto menu (multipart `gambar`, maks 2 MB) |
+| DELETE | `/api/admin/menu/:id/image` | Hapus foto menu |
 | GET/POST | `/api/admin/categories` | Daftar / tambah kategori |
 | PATCH/DELETE | `/api/admin/categories/:id` | Ubah / hapus kategori |
 | GET/POST | `/api/admin/users` | Daftar / tambah staf |
@@ -239,6 +244,7 @@ Endpoint admin (wajib login + peran `admin`):
 | POST | `/api/orders/:id/status` | Tandai pesanan selesai |
 | GET | `/api/admin/summary` | Ringkasan penjualan hari ini (admin) |
 | GET | `/static/` | File statis (CSS, JS, gambar) |
+| GET | `/media/menu/:id` | Foto menu dari database (publik, cache immutable) |
 
 ## Struktur Proyek
 

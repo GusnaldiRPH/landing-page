@@ -23,17 +23,18 @@ type optionGroupResponse struct {
 }
 
 type menuItemResponse struct {
-	ID         int64                 `json:"id"`
-	KategoriID int64                 `json:"kategori_id"`
-	Kategori   string                `json:"kategori"`
-	Nama       string                `json:"nama"`
-	Deskripsi  string                `json:"deskripsi"`
-	Harga      int64                 `json:"harga"`
-	Station    string                `json:"station"`
-	Gambar     string                `json:"gambar"`
-	Tersedia   bool                  `json:"tersedia"`
-	Aktif      bool                  `json:"aktif"`
-	Groups     []optionGroupResponse `json:"groups"`
+	ID          int64                 `json:"id"`
+	KategoriID  int64                 `json:"kategori_id"`
+	Kategori    string                `json:"kategori"`
+	Nama        string                `json:"nama"`
+	Deskripsi   string                `json:"deskripsi"`
+	Harga       int64                 `json:"harga"`
+	Station     string                `json:"station"`
+	Gambar      string                `json:"gambar"`
+	PunyaGambar bool                  `json:"punya_gambar"`
+	Tersedia    bool                  `json:"tersedia"`
+	Aktif       bool                  `json:"aktif"`
+	Groups      []optionGroupResponse `json:"groups"`
 }
 
 type tableResponse struct {
@@ -70,17 +71,18 @@ func buildMenuResponse(data model.MenuData) menuResponse {
 
 	for _, detail := range data.Items {
 		item := menuItemResponse{
-			ID:         detail.Item.ID,
-			KategoriID: detail.Item.CategoryID,
-			Kategori:   kategori[detail.Item.CategoryID],
-			Nama:       detail.Item.Nama,
-			Deskripsi:  detail.Item.Deskripsi,
-			Harga:      detail.Item.Harga,
-			Station:    detail.Item.Station,
-			Gambar:     detail.Item.GambarURL,
-			Tersedia:   detail.Item.Tersedia,
-			Aktif:      detail.Item.Aktif,
-			Groups:     make([]optionGroupResponse, 0, len(detail.Groups)),
+			ID:          detail.Item.ID,
+			KategoriID:  detail.Item.CategoryID,
+			Kategori:    kategori[detail.Item.CategoryID],
+			Nama:        detail.Item.Nama,
+			Deskripsi:   detail.Item.Deskripsi,
+			Harga:       detail.Item.Harga,
+			Station:     detail.Item.Station,
+			Gambar:      detail.Item.GambarSrc(),
+			PunyaGambar: detail.Item.GambarAda,
+			Tersedia:    detail.Item.Tersedia,
+			Aktif:       detail.Item.Aktif,
+			Groups:      make([]optionGroupResponse, 0, len(detail.Groups)),
 		}
 		for _, group := range detail.Groups {
 			groupOut := optionGroupResponse{

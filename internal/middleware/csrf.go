@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -56,7 +57,12 @@ func CSRF(isVercel bool) gin.HandlerFunc {
 			return
 		}
 
-		formToken := c.PostForm(csrfFormKey)
+		// Jangan mem-parse body multipart di sini: unggahan berkas memakai
+		// header X-CSRF-Token agar isi body tidak dibaca dua kali.
+		var formToken string
+		if !strings.HasPrefix(c.ContentType(), "multipart/") {
+			formToken = c.PostForm(csrfFormKey)
+		}
 		if formToken == "" {
 			formToken = c.GetHeader(csrfHeaderName)
 		}

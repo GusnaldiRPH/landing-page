@@ -24,7 +24,9 @@ type Store struct {
 	tables     []model.DiningTable
 	orders     []*model.OrderRecord
 	counters   map[string]int
+	images     map[int64]*model.MenuImage
 
+	nextImageVersi int64
 	nextOrderID     int64
 	nextItemID      int64
 	nextOptionRowID int64
@@ -36,7 +38,7 @@ type Store struct {
 
 // NewStore membuat store in-memory berisi menu demo.
 func NewStore() *Store {
-	store := &Store{counters: map[string]int{}}
+	store := &Store{counters: map[string]int{}, images: map[int64]*model.MenuImage{}}
 	store.seed()
 	for _, category := range store.categories {
 		if category.ID > store.nextCategoryID {
@@ -58,7 +60,7 @@ func (s *Store) Menu(_ context.Context) (model.MenuData, error) {
 	items := make([]model.MenuItemDetail, 0, len(s.items))
 	for _, detail := range s.items {
 		if detail.Item.Aktif {
-			items = append(items, detail)
+			items = append(items, s.withImage(detail))
 		}
 	}
 	return cloneMenu(model.MenuData{
@@ -72,11 +74,63 @@ func (s *Store) Menu(_ context.Context) (model.MenuData, error) {
 func (s *Store) AdminMenu(_ context.Context) (model.MenuData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	items := make([]model.MenuItemDetail, 0, len(s.items))
+	for _, detail := range s.items {
+		items = append(items, s.withImage(detail))
+	}
 	return cloneMenu(model.MenuData{
 		Categories: s.categories,
-		Items:      s.items,
+		Items:      items,
 		Tables:     s.tables,
 	}), nil
+}
+
+// withImage melengkapi detail menu dengan penanda foto in-memory. Pemanggil
+// harus sudah memegang lock.
+func (s *Store) withImage(detail model.MenuItemDetail) model.MenuItemDetail {
+	if img, ok := s.images[detail.Item.ID]; ok {
+		detail.Item.GambarAda = true
+		detail.Item.GambarVersi = img.DiubahPada
+	} else {
+		detail.Item.GambarAda = false
+		detail.Item.GambarVersi = 0
+	}
+	return detail
+}
+
+// MenuImage mengambil foto menu in-memory. Mengembalikan (nil, nil) bila tidak ada.
+func (s *Store) MenuImage(_ context.Context, menuItemID int64) (*model.MenuImage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	img, ok := s.images[menuItemID]
+	if !ok {
+		return nil, nil
+	}
+	out := *img
+	out.Data = append([]byte(nil), img.Data...)
+	return &out, nil
+}
+
+// SaveMenuImage menyimpan atau mengganti foto menu in-memory.
+func (s *Store) SaveMenuImage(_ context.Context, menuItemID int64, mime string, data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nextImageVersi++
+	s.images[menuItemID] = &model.MenuImage{
+		MenuItemID: menuItemID,
+		Mime:       mime,
+		Data:       append([]byte(nil), data...),
+		DiubahPada: s.nextImageVersi,
+	}
+	return nil
+}
+
+// DeleteMenuImage menghapus foto menu in-memory.
+func (s *Store) DeleteMenuImage(_ context.Context, menuItemID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.images, menuItemID)
+	return nil
 }
 
 // CreateCategory menambahkan kategori baru.
@@ -148,7 +202,7 @@ func (s *Store) CreateMenuItem(_ context.Context, item model.MenuItem) (model.Me
 	s.nextMenuItemID++
 	item.ID = s.nextMenuItemID
 	s.items = append(s.items, model.MenuItemDetail{Item: item, Groups: []model.OptionGroupDetail{}})
-	return item, nil
+	return s.withImage(model.MenuItemDetail{Item: item}).Item, nil
 }
 
 // UpdateMenuItem mengubah data menu dan mempertahankan grup opsinya.
@@ -161,7 +215,7 @@ func (s *Store) UpdateMenuItem(_ context.Context, item model.MenuItem) (model.Me
 			continue
 		}
 		s.items[i].Item = item
-		return item, nil
+		return s.withImage(s.items[i]).Item, nil
 	}
 	return model.MenuItem{}, repository.ErrNotFound
 }

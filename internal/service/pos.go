@@ -52,6 +52,7 @@ type POSStore interface {
 	UpdateItemStatus(ctx context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool, error)
 	UpdateOrderStatus(ctx context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool, error)
 	ItemStation(ctx context.Context, itemID int64) (string, bool, error)
+	MenuImage(ctx context.Context, menuItemID int64) (*model.MenuImage, error)
 }
 
 // POSService mengatur pembuatan pesanan, pembayaran, dan antrean KDS.

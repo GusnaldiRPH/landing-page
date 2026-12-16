@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -25,6 +26,8 @@ type AdminProvider interface {
 	CreateMenu(ctx context.Context, in service.MenuItemInput) (*model.MenuItem, error)
 	UpdateMenu(ctx context.Context, id int64, in service.MenuItemInput) (*model.MenuItem, error)
 	SetMenuStatus(ctx context.Context, id int64, tersedia, aktif *bool) error
+	UploadMenuImage(ctx context.Context, id int64, data []byte) (string, error)
+	DeleteMenuImage(ctx context.Context, id int64) error
 	CreateCategory(ctx context.Context, in service.CategoryInput) (*model.Category, error)
 	UpdateCategory(ctx context.Context, id int64, in service.CategoryInput) (*model.Category, error)
 	DeleteCategory(ctx context.Context, id int64) error
@@ -184,6 +187,58 @@ func (h *AdminHandler) SetMenuStatus(c *gin.Context) {
 		return
 	}
 	if err := h.svc.SetMenuStatus(c.Request.Context(), id, body.Tersedia, body.Aktif); err != nil {
+		writeAdminError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// UploadMenuImage menerima foto menu (multipart, field "gambar").
+func (h *AdminHandler) UploadMenuImage(c *gin.Context) {
+	id, ok := adminIDParam(c)
+	if !ok {
+		return
+	}
+
+	// Batasi pembacaan body agar unggahan raksasa tidak memakan memori.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, service.MaxGambarBytes+1<<20)
+	file, err := c.FormFile("gambar")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "berkas gambar tidak ditemukan"})
+		return
+	}
+	if file.Size > service.MaxGambarBytes {
+		c.JSON(http.StatusBadRequest, gin.H{"error": service.ErrGambarTerlaluBesar.Error()})
+		return
+	}
+	src, err := file.Open()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "gagal membaca berkas gambar"})
+		return
+	}
+	defer src.Close()
+
+	data, err := io.ReadAll(io.LimitReader(src, service.MaxGambarBytes+1))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "gagal membaca berkas gambar"})
+		return
+	}
+
+	mime, err := h.svc.UploadMenuImage(c.Request.Context(), id, data)
+	if err != nil {
+		writeAdminError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "mime": mime})
+}
+
+// DeleteMenuImage menghapus foto menu.
+func (h *AdminHandler) DeleteMenuImage(c *gin.Context) {
+	id, ok := adminIDParam(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteMenuImage(c.Request.Context(), id); err != nil {
 		writeAdminError(c, err)
 		return
 	}

@@ -15,6 +15,72 @@
   var statusFilter = document.getElementById("adm-menu-filter-status");
   var modal = document.getElementById("adm-menu-modal");
   var form = document.getElementById("adm-menu-form");
+  var gambarInput = document.getElementById("adm-menu-gambar");
+  var gambarPreviewWrap = document.getElementById("adm-menu-gambar-preview-wrap");
+  var gambarPreview = document.getElementById("adm-menu-gambar-preview");
+  var gambarHapus = document.getElementById("adm-menu-gambar-hapus");
+
+  var MAKS_SISI = 1200;
+  var KUALITAS = 0.85;
+  var MAKS_BYTES = 2 * 1024 * 1024;
+
+  // ---------- Kompres foto sebelum unggah ----------
+  function kompresGambar(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) {
+        resolve(null);
+        return;
+      }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var skala = Math.min(1, MAKS_SISI / Math.max(img.width, img.height));
+        var w = Math.round(img.width * skala);
+        var h = Math.round(img.height * skala);
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(
+          function (blob) {
+            if (!blob) {
+              reject(new Error("Gagal mengompres gambar."));
+              return;
+            }
+            if (blob.size > MAKS_BYTES) {
+              reject(new Error("Gambar masih lebih dari 2 MB setelah dikompres."));
+              return;
+            }
+            resolve(blob);
+          },
+          "image/jpeg",
+          KUALITAS
+        );
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("Berkas bukan gambar yang valid."));
+      };
+      img.src = url;
+    });
+  }
+
+  function tampilkanPreview(src) {
+    if (!gambarPreviewWrap || !gambarPreview) {
+      return;
+    }
+    if (src) {
+      gambarPreview.src = src;
+      gambarPreviewWrap.hidden = false;
+    } else {
+      gambarPreview.removeAttribute("src");
+      gambarPreviewWrap.hidden = true;
+    }
+  }
 
   function fillSelect(select, categories, placeholder) {
     if (!select) {
@@ -237,10 +303,14 @@
     document.getElementById("adm-menu-kategori").value = item ? String(item.kategori_id) : "";
     document.getElementById("adm-menu-station").value = item ? item.station : "bar";
     document.getElementById("adm-menu-harga").value = item ? item.harga : "";
-    document.getElementById("adm-menu-gambar").value = item ? item.gambar || "" : "";
     document.getElementById("adm-menu-deskripsi").value = item ? item.deskripsi || "" : "";
     document.getElementById("adm-menu-tersedia").checked = item ? !!item.tersedia : true;
     document.getElementById("adm-menu-aktif").checked = item ? !!item.aktif : true;
+
+    if (gambarInput) {
+      gambarInput.value = "";
+    }
+    tampilkanPreview(item && item.gambar ? item.gambar : "");
 
     K.openModal("adm-menu-modal");
   }
@@ -263,12 +333,12 @@
         kategori_id: Number(document.getElementById("adm-menu-kategori").value),
         station: document.getElementById("adm-menu-station").value,
         harga: Number(document.getElementById("adm-menu-harga").value),
-        gambar: document.getElementById("adm-menu-gambar").value.trim(),
         deskripsi: document.getElementById("adm-menu-deskripsi").value.trim(),
         tersedia: document.getElementById("adm-menu-tersedia").checked,
         aktif: document.getElementById("adm-menu-aktif").checked,
       };
 
+      var file = gambarInput && gambarInput.files ? gambarInput.files[0] : null;
       var submit = document.getElementById("adm-menu-submit");
       if (submit) {
         submit.disabled = true;
@@ -276,7 +346,22 @@
 
       var path = id ? "/api/admin/menu/" + id : "/api/admin/menu";
       var method = id ? "PATCH" : "POST";
+      var menuId = id;
+
       K.request(path, { method: method, body: body })
+        .then(function (saved) {
+          if (saved && saved.id) {
+            menuId = String(saved.id);
+          }
+          if (!file || !menuId) {
+            return null;
+          }
+          return kompresGambar(file).then(function (blob) {
+            var fd = new FormData();
+            fd.append("gambar", blob, "menu.jpg");
+            return K.upload("/api/admin/menu/" + menuId + "/image", fd);
+          });
+        })
         .then(function () {
           K.closeModal("adm-menu-modal");
           K.toast(id ? "Menu diperbarui." : "Menu ditambahkan.");
@@ -291,6 +376,46 @@
           if (submit) {
             submit.disabled = false;
           }
+        });
+    });
+  }
+
+  if (gambarInput) {
+    gambarInput.addEventListener("change", function () {
+      var file = gambarInput.files ? gambarInput.files[0] : null;
+      if (!file) {
+        return;
+      }
+      tampilkanPreview(URL.createObjectURL(file));
+    });
+  }
+
+  if (gambarHapus) {
+    gambarHapus.addEventListener("click", function () {
+      var id = document.getElementById("adm-menu-id").value;
+      if (!id) {
+        if (gambarInput) {
+          gambarInput.value = "";
+        }
+        tampilkanPreview("");
+        return;
+      }
+      if (!window.confirm("Hapus foto menu ini?")) {
+        return;
+      }
+      gambarHapus.disabled = true;
+      K.request("/api/admin/menu/" + id + "/image", { method: "DELETE" })
+        .then(function () {
+          K.toast("Foto menu dihapus.");
+          return load();
+        })
+        .catch(function (err) {
+          if (err.message !== "sesi berakhir") {
+            K.toast(err.message || "Gagal menghapus foto.");
+          }
+        })
+        .finally(function () {
+          gambarHapus.disabled = false;
         });
     });
   }

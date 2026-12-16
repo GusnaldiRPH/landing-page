@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"landing-page-pkl/internal/database"
@@ -112,16 +113,21 @@ func (s *PostgresPOSStore) menu(ctx context.Context, onlyActive bool) (model.Men
 	}
 
 	query := `
-		SELECT id, category_id, nama, deskripsi, harga, station, tersedia, aktif, gambar_url
-		FROM menu_items`
+		SELECT m.id, m.category_id, m.nama, m.deskripsi, m.harga, m.station,
+		       m.tersedia, m.aktif, m.gambar_url,
+		       (mi.menu_item_id IS NOT NULL) AS gambar_ada,
+		       COALESCE((EXTRACT(EPOCH FROM mi.diubah_pada) * 1000000)::BIGINT, 0) AS gambar_versi
+		FROM menu_items m
+		LEFT JOIN menu_images mi ON mi.menu_item_id = m.id`
 	if onlyActive {
-		query += ` WHERE aktif = TRUE`
+		query += ` WHERE m.aktif = TRUE`
 	}
-	query += ` ORDER BY id`
+	query += ` ORDER BY m.id`
 
 	err = s.each(ctx, query, nil, func(rows pgx.Rows) error {
 		var m model.MenuItem
-		if err := rows.Scan(&m.ID, &m.CategoryID, &m.Nama, &m.Deskripsi, &m.Harga, &m.Station, &m.Tersedia, &m.Aktif, &m.GambarURL); err != nil {
+		if err := rows.Scan(&m.ID, &m.CategoryID, &m.Nama, &m.Deskripsi, &m.Harga, &m.Station,
+			&m.Tersedia, &m.Aktif, &m.GambarURL, &m.GambarAda, &m.GambarVersi); err != nil {
 			return err
 		}
 		data.Items = append(data.Items, model.MenuItemDetail{
@@ -130,6 +136,10 @@ func (s *PostgresPOSStore) menu(ctx context.Context, onlyActive bool) (model.Men
 		})
 		return nil
 	})
+	if isUndefinedTable(err) {
+		// Migrasi 003 belum dijalankan: tetap tampilkan menu tanpa foto database.
+		return s.menuTanpaGambar(ctx, data, onlyActive, groupsByItem)
+	}
 	if err != nil {
 		return data, fmt.Errorf("query menu: %w", err)
 	}
@@ -147,6 +157,107 @@ func (s *PostgresPOSStore) menu(ctx context.Context, onlyActive bool) (model.Men
 	}
 
 	return data, nil
+}
+
+// menuTanpaGambar adalah jalur cadangan bila tabel menu_images belum ada
+// (migrasi 003 belum dijalankan). Menu tetap tampil dengan gambar_url lama.
+func (s *PostgresPOSStore) menuTanpaGambar(ctx context.Context, data model.MenuData, onlyActive bool, groupsByItem map[int64][]model.OptionGroupDetail) (model.MenuData, error) {
+	query := `SELECT id, category_id, nama, deskripsi, harga, station, tersedia, aktif, gambar_url FROM menu_items`
+	if onlyActive {
+		query += ` WHERE aktif = TRUE`
+	}
+	query += ` ORDER BY id`
+	err := s.each(ctx, query, nil, func(rows pgx.Rows) error {
+		var m model.MenuItem
+		if err := rows.Scan(&m.ID, &m.CategoryID, &m.Nama, &m.Deskripsi, &m.Harga, &m.Station,
+			&m.Tersedia, &m.Aktif, &m.GambarURL); err != nil {
+			return err
+		}
+		data.Items = append(data.Items, model.MenuItemDetail{Item: m, Groups: groupsByItem[m.ID]})
+		return nil
+	})
+	if err != nil {
+		return data, fmt.Errorf("query menu: %w", err)
+	}
+	return data, nil
+}
+
+// isUndefinedTable menandai error PostgreSQL 42P01 (relasi belum ada).
+func isUndefinedTable(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "42P01"
+}
+
+// MenuImage mengambil foto menu. Mengembalikan (nil, nil) bila tidak ada.
+func (s *PostgresPOSStore) MenuImage(ctx context.Context, menuItemID int64) (*model.MenuImage, error) {
+	pool := s.pool()
+	if pool == nil {
+		return nil, ErrDatabaseUnavailable
+	}
+	var img model.MenuImage
+	err := pool.QueryRow(ctx,
+		`SELECT menu_item_id, mime, data FROM menu_images WHERE menu_item_id = $1`,
+		menuItemID,
+	).Scan(&img.MenuItemID, &img.Mime, &img.Data)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ambil gambar menu: %w", err)
+	}
+	return &img, nil
+}
+
+// SaveMenuImage menyimpan atau mengganti foto menu.
+func (s *PostgresPOSStore) SaveMenuImage(ctx context.Context, menuItemID int64, mime string, data []byte) error {
+	pool := s.pool()
+	if pool == nil {
+		return ErrDatabaseUnavailable
+	}
+	_, err := pool.Exec(ctx, `
+		INSERT INTO menu_images (menu_item_id, mime, data, diubah_pada)
+		VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (menu_item_id)
+		DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, diubah_pada = NOW()`,
+		menuItemID, mime, data,
+	)
+	if err != nil {
+		return fmt.Errorf("simpan gambar menu: %w", mapPGError(err))
+	}
+	return nil
+}
+
+// DeleteMenuImage menghapus foto menu; tidak error bila tidak ada.
+func (s *PostgresPOSStore) DeleteMenuImage(ctx context.Context, menuItemID int64) error {
+	pool := s.pool()
+	if pool == nil {
+		return ErrDatabaseUnavailable
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM menu_images WHERE menu_item_id = $1`, menuItemID); err != nil {
+		return fmt.Errorf("hapus gambar menu: %w", err)
+	}
+	return nil
+}
+
+// BackfillMenuImage menyimpan foto seed hanya bila menu belum punya foto.
+func (s *PostgresPOSStore) BackfillMenuImage(ctx context.Context, gambarURL, mime string, data []byte) error {
+	pool := s.pool()
+	if pool == nil {
+		return ErrDatabaseUnavailable
+	}
+	_, err := pool.Exec(ctx, `
+		INSERT INTO menu_images (menu_item_id, mime, data, diubah_pada)
+		SELECT id, $2, $3, NOW() FROM menu_items WHERE gambar_url = $1
+		ON CONFLICT (menu_item_id) DO NOTHING`,
+		gambarURL, mime, data,
+	)
+	if err != nil {
+		if isUndefinedTable(err) {
+			return nil
+		}
+		return fmt.Errorf("backfill gambar menu: %w", err)
+	}
+	return nil
 }
 
 // PeekNomor mengembalikan nomor urut berikutnya tanpa menaikkan counter.
