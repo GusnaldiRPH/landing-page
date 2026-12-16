@@ -994,8 +994,8 @@ body.menu-open {
   position: absolute;
   inset: 0;
   z-index: 0;
-  opacity: 0;
-  transform: scale(1.1);
+  opacity: 1;
+  transform: scale(1);
   transition:
     opacity 480ms ease,
     transform 800ms cubic-bezier(0.22, 0.7, 0.2, 1);
@@ -1016,18 +1016,24 @@ body.menu-open {
   position: absolute;
   inset: 0;
   content: "";
-  background: linear-gradient(
-    to top,
-    rgb(12 18 13 / 0.86) 0%,
-    rgb(12 18 13 / 0.2) 58%,
-    rgb(12 18 13 / 0.04) 100%
-  );
+  background:
+    linear-gradient(
+      to bottom,
+      rgb(12 18 13 / 0.55) 0%,
+      rgb(12 18 13 / 0) 24%
+    ),
+    linear-gradient(
+      to top,
+      rgb(12 18 13 / 0.86) 0%,
+      rgb(12 18 13 / 0.2) 58%,
+      rgb(12 18 13 / 0.04) 100%
+    );
 }
 
 .menu-column:hover .menu-column__media,
 .menu-column:focus-visible .menu-column__media {
   opacity: 1;
-  transform: scale(1);
+  transform: scale(1.04);
 }
 
 .menu-column__index {
