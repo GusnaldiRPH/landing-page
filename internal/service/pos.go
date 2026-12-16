@@ -317,11 +317,23 @@ func (s *POSService) ListOrders(ctx context.Context, scope, tanggal string) (*Or
 
 	switch scope {
 	case OrderScopeActive:
-		recs, err := s.store.ActiveOrders(ctx)
+		// Daftar aktif hanya berisi pesanan hari ini agar layar kasir otomatis
+		// kosong saat berganti hari; data lama tetap tersimpan untuk admin.
+		recs, err := s.store.OrdersByDate(ctx, tanggalKey(time.Now().In(wib)))
 		if err != nil {
 			return nil, storageErr(err)
 		}
-		return &OrderList{Scope: scope, Orders: buildOrderViews(recs)}, nil
+		aktif := make([]*model.OrderRecord, 0, len(recs))
+		for _, rec := range recs {
+			if rec == nil || rec.Order == nil {
+				continue
+			}
+			if rec.Order.Status == model.OrderStatusSelesai || rec.Order.Status == model.OrderStatusDibatalkan {
+				continue
+			}
+			aktif = append(aktif, rec)
+		}
+		return &OrderList{Scope: scope, Orders: buildOrderViews(aktif)}, nil
 
 	case OrderScopeHistory:
 		hari := strings.TrimSpace(tanggal)
@@ -362,7 +374,9 @@ func (s *POSService) KDS(ctx context.Context, station string) ([]KDSOrder, error
 		return nil, ErrStasiunTidakValid
 	}
 
-	orders, err := s.store.ActiveOrders(ctx)
+	// Antrean KDS juga dibatasi ke pesanan hari ini agar tiket lama tidak
+	// menggantung di layar bar/dapur.
+	orders, err := s.store.OrdersByDate(ctx, tanggalKey(time.Now().In(wib)))
 	if err != nil {
 		return nil, storageErr(err)
 	}

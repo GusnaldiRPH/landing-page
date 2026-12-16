@@ -1480,6 +1480,35 @@
   font-size: 1rem;
 }
 
+.order-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.order-card__done {
+  padding: 6px 12px;
+  border: 1px solid #2f6b3c;
+  border-radius: 999px;
+  background-color: #2f6b3c;
+  color: #fff;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.order-card__done:hover {
+  background-color: #275c33;
+  border-color: #275c33;
+}
+
+.order-card__done:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .riwayat-filter {
   justify-content: flex-end;
 }

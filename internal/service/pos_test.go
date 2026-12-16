@@ -335,3 +335,54 @@ func TestListOrdersValidasi(t *testing.T) {
 		t.Errorf("tanggal err = %v, want ErrTanggalTidakValid", err)
 	}
 }
+
+func TestListOrdersAktifHanyaHariIni(t *testing.T) {
+	mem := memory.NewStore()
+	svc := NewPOSService(mem)
+	ctx := context.Background()
+
+	baru, err := svc.CreateOrder(ctx, CreateOrderInput{
+		Metode:   model.PaymentMethodTunai,
+		Diterima: 50000,
+		Items:    []CreateOrderItemInput{{MenuItemID: 1, Qty: 1, OptionIDs: []int64{3}}},
+	}, 2)
+	if err != nil {
+		t.Fatalf("CreateOrder = %v", err)
+	}
+
+	kemarin := time.Now().In(wib).AddDate(0, 0, -1)
+	lama := &model.OrderRecord{
+		Order: &model.Order{
+			Tanggal:    kemarin,
+			NomorUrut:  50,
+			NomorLabel: "KSR-050",
+			Status:     model.OrderStatusSiap,
+			Total:      18000,
+			DibuatPada: kemarin,
+		},
+		Lines: []model.OrderLine{{
+			Item: &model.OrderItem{NamaSnapshot: "Menu lama", HargaSnapshot: 18000, Qty: 1, Status: model.OrderItemStatusSiap},
+		}},
+	}
+	if err := mem.SaveOrder(ctx, lama); err != nil {
+		t.Fatalf("SaveOrder = %v", err)
+	}
+
+	aktif, err := svc.ListOrders(ctx, OrderScopeActive, "")
+	if err != nil {
+		t.Fatalf("ListOrders aktif = %v", err)
+	}
+	if len(aktif.Orders) != 1 || aktif.Orders[0].OrderID != baru.OrderID {
+		t.Fatalf("pesanan aktif = %+v, want hanya pesanan hari ini", aktif.Orders)
+	}
+
+	kds, err := svc.KDS(ctx, model.StationBar)
+	if err != nil {
+		t.Fatalf("KDS = %v", err)
+	}
+	for _, order := range kds {
+		if order.OrderID == lama.Order.ID {
+			t.Errorf("pesanan kemarin tidak boleh muncul di KDS")
+		}
+	}
+}

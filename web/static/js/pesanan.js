@@ -25,6 +25,8 @@
   var listEl = document.getElementById("pesanan-list");
   var emptyEl = document.getElementById("pesanan-empty");
   var toast = document.getElementById("pos-toast");
+  var shell = document.querySelector(".pos-shell");
+  var csrfToken = shell ? shell.getAttribute("data-csrf") || "" : "";
   var toastTimer = null;
   var loading = false;
   var failed = false;
@@ -142,8 +144,18 @@
     card.appendChild(items);
 
     var foot = el("div", "order-card__foot");
-    foot.appendChild(el("span", "order-card__pay", METODE_LABEL[order.metode] || order.metode || "-"));
-    foot.appendChild(el("strong", "order-card__total", rupiah(order.total)));
+    var pay = el("span", "order-card__pay", METODE_LABEL[order.metode] || order.metode || "-");
+    foot.appendChild(pay);
+
+    var kanan = el("div", "order-card__actions");
+    kanan.appendChild(el("strong", "order-card__total", rupiah(order.total)));
+    if (order.status === "siap") {
+      var selesai = el("button", "order-card__done", "Selesaikan");
+      selesai.type = "button";
+      selesai.setAttribute("data-order", String(order.order_id));
+      kanan.appendChild(selesai);
+    }
+    foot.appendChild(kanan);
     card.appendChild(foot);
 
     return card;
@@ -213,6 +225,53 @@
       .finally(function () {
         loading = false;
       });
+  }
+
+  function finishOrder(orderID, button) {
+    button.disabled = true;
+    fetch("/api/orders/" + encodeURIComponent(orderID) + "/status", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: "{}",
+    })
+      .then(function (response) {
+        return response
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (body) {
+            return { ok: response.ok, body: body };
+          });
+      })
+      .then(function (result) {
+        if (!result.ok) {
+          showToast(result.body && result.body.error ? result.body.error : "Gagal menyelesaikan pesanan.");
+          button.disabled = false;
+          return;
+        }
+        showToast("Pesanan selesai.");
+        load();
+      })
+      .catch(function () {
+        showToast("Tidak bisa menghubungi server.");
+        button.disabled = false;
+      });
+  }
+
+  if (listEl) {
+    listEl.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-order]");
+      if (!button) {
+        return;
+      }
+      finishOrder(button.getAttribute("data-order"), button);
+    });
   }
 
   load();
