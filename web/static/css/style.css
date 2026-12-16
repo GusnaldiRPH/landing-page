@@ -452,6 +452,14 @@ body.menu-open {
   height: 25px;
 }
 
+.brand-mark__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .brand-mark--light {
   color: #263127;
   background: #e9bd62;

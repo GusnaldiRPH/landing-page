@@ -801,6 +801,14 @@
   height: 22px;
 }
 
+.kds-brand__logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .kds-brand__text {
   display: flex;
   flex-direction: column;
