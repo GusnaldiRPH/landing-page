@@ -896,15 +896,13 @@
 
 .kds-board {
   display: grid;
-  grid-template-columns: 1fr;
-  justify-items: center;
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
   align-items: start;
 }
 
 .kds-card {
   width: 100%;
-  max-width: 720px;
   background-color: #fff;
   border: 1px solid #e2dccd;
   border-radius: 16px;
@@ -914,9 +912,10 @@
 
 .kds-card__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
   padding: 12px 14px;
   background-color: var(--pos-ink);
   color: #fff;
@@ -925,7 +924,8 @@
 .kds-card__title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .kds-card__number {
@@ -965,14 +965,14 @@
 
 .kds-card__refund-bar {
   display: flex;
-  justify-content: flex-end;
   padding: 10px 14px;
   background-color: #fbf6ec;
   border-bottom: 1px solid #f0eadf;
 }
 
 .kds-refund {
-  padding: 6px 14px;
+  flex: 1;
+  padding: 8px 14px;
   border: 1px solid #b4432f;
   border-radius: 9px;
   background-color: #fff;
@@ -996,10 +996,10 @@
 
 .kds-item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 16px;
   border-bottom: 1px solid #f0eadf;
 }
 
@@ -1043,6 +1043,7 @@
 
 .kds-action {
   flex-shrink: 0;
+  width: 100%;
   padding: 10px 18px;
   border-radius: 9px;
   border: 0;
