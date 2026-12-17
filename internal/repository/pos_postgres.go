@@ -507,6 +507,96 @@ func (s *PostgresPOSStore) UpdateOrderStatus(ctx context.Context, orderID int64,
 	return rec, rec != nil, nil
 }
 
+// RefundOrder membatalkan pesanan yang sudah dibayar dan menandai pembayarannya
+// sebagai refund. Hanya berlaku bila semua item masih antri (belum diproses KDS).
+func (s *PostgresPOSStore) RefundOrder(ctx context.Context, orderID int64, alasan string, userID int64, at time.Time) (*model.OrderRecord, bool, error) {
+	pool := s.pool()
+	if pool == nil {
+		return nil, false, ErrDatabaseUnavailable
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return nil, false, fmt.Errorf("mulai transaksi: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var prev string
+	err = tx.QueryRow(ctx, `SELECT status FROM orders WHERE id = $1 FOR UPDATE`, orderID).Scan(&prev)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("kunci pesanan: %w", err)
+	}
+	if prev != model.OrderStatusDibayar {
+		return nil, false, nil
+	}
+
+	var belumSiap int
+	err = tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM order_items
+		WHERE order_id = $1
+		  AND (status <> 'antri' OR mulai_pada IS NOT NULL OR siap_pada IS NOT NULL)`,
+		orderID,
+	).Scan(&belumSiap)
+	if err != nil {
+		return nil, false, fmt.Errorf("cek status item: %w", err)
+	}
+	if belumSiap > 0 {
+		return nil, false, nil
+	}
+
+	var adaItem int
+	err = tx.QueryRow(ctx, `SELECT COUNT(*) FROM order_items WHERE order_id = $1`, orderID).Scan(&adaItem)
+	if err != nil {
+		return nil, false, fmt.Errorf("cek item pesanan: %w", err)
+	}
+	if adaItem == 0 {
+		return nil, false, nil
+	}
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE orders SET status = $2 WHERE id = $1 AND status = $3`,
+		orderID, model.OrderStatusDibatalkan, model.OrderStatusDibayar,
+	)
+	if err != nil {
+		return nil, false, fmt.Errorf("batalkan pesanan: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, false, nil
+	}
+
+	tag, err = tx.Exec(ctx, `
+		UPDATE payments SET status = $2 WHERE order_id = $1 AND status = $3`,
+		orderID, model.PaymentStatusRefund, model.PaymentStatusLunas,
+	)
+	if err != nil {
+		return nil, false, fmt.Errorf("tandai refund: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, false, nil
+	}
+
+	_, err = tx.Exec(ctx,
+		`INSERT INTO order_status_logs (order_id, dari_status, ke_status, user_id, alasan, waktu) VALUES ($1, $2, $3, $4, $5, $6)`,
+		orderID, prev, model.OrderStatusDibatalkan, userID, alasan, at,
+	)
+	if err != nil {
+		return nil, false, fmt.Errorf("catat log refund: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, false, fmt.Errorf("commit transaksi: %w", err)
+	}
+
+	rec, err := s.FindOrder(ctx, orderID)
+	if err != nil {
+		return nil, false, err
+	}
+	return rec, rec != nil, nil
+}
+
 // ItemStation mengembalikan stasiun penyiapan sebuah item pesanan.
 func (s *PostgresPOSStore) ItemStation(ctx context.Context, itemID int64) (string, bool, error) {
 	pool := s.pool()

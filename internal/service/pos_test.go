@@ -336,6 +336,103 @@ func TestListOrdersValidasi(t *testing.T) {
 	}
 }
 
+func TestRefundOrderBerhasil(t *testing.T) {
+	mem := memory.NewStore()
+	svc := NewPOSService(mem)
+	ctx := context.Background()
+
+	created, err := svc.CreateOrder(ctx, CreateOrderInput{
+		Metode:   model.PaymentMethodTunai,
+		Diterima: 50000,
+		Items:    []CreateOrderItemInput{{MenuItemID: 1, Qty: 1, OptionIDs: []int64{3}}},
+	}, 2)
+	if err != nil {
+		t.Fatalf("CreateOrder = %v", err)
+	}
+
+	aktif, err := svc.ListOrders(ctx, OrderScopeActive, "")
+	if err != nil {
+		t.Fatalf("ListOrders = %v", err)
+	}
+	if len(aktif.Orders) != 1 || !aktif.Orders[0].BisaRefund {
+		t.Fatalf("pesanan aktif = %+v, want 1 pesanan bisa refund", aktif.Orders)
+	}
+
+	view, err := svc.RefundOrder(ctx, created.OrderID, "  salah pesan  ", 2)
+	if err != nil {
+		t.Fatalf("RefundOrder = %v", err)
+	}
+	if view.Status != model.OrderStatusDibatalkan {
+		t.Errorf("status = %q, want dibatalkan", view.Status)
+	}
+	if view.BisaRefund {
+		t.Errorf("bisa_refund = true setelah refund")
+	}
+
+	rec, err := mem.FindOrder(ctx, created.OrderID)
+	if err != nil || rec == nil {
+		t.Fatalf("FindOrder = %v, %v", rec, err)
+	}
+	if rec.Order.Status != model.OrderStatusDibatalkan {
+		t.Errorf("order status = %q, want dibatalkan", rec.Order.Status)
+	}
+	if rec.Payment == nil || rec.Payment.Status != model.PaymentStatusRefund {
+		t.Errorf("payment = %+v, want refund", rec.Payment)
+	}
+	var lastLog *model.OrderStatusLog
+	if len(rec.Logs) > 0 {
+		lastLog = rec.Logs[len(rec.Logs)-1]
+	}
+	if lastLog == nil || lastLog.KeStatus != model.OrderStatusDibatalkan || lastLog.Alasan != "salah pesan" {
+		t.Errorf("log refund = %+v, want dibatalkan dengan alasan", lastLog)
+	}
+	if lastLog != nil && (lastLog.UserID == nil || *lastLog.UserID != 2) {
+		t.Errorf("user log = %v, want 2", lastLog.UserID)
+	}
+
+	aktifLagi, err := svc.ListOrders(ctx, OrderScopeActive, "")
+	if err != nil {
+		t.Fatalf("ListOrders setelah refund = %v", err)
+	}
+	if len(aktifLagi.Orders) != 0 {
+		t.Errorf("pesanan aktif setelah refund = %d, want 0", len(aktifLagi.Orders))
+	}
+}
+
+func TestRefundOrderValidasi(t *testing.T) {
+	svc := newTestPOS()
+	ctx := context.Background()
+
+	created, err := svc.CreateOrder(ctx, CreateOrderInput{
+		Metode:   model.PaymentMethodTunai,
+		Diterima: 50000,
+		Items:    []CreateOrderItemInput{{MenuItemID: 1, Qty: 1, OptionIDs: []int64{3}}},
+	}, 2)
+	if err != nil {
+		t.Fatalf("CreateOrder = %v", err)
+	}
+
+	if _, err := svc.RefundOrder(ctx, created.OrderID, "   ", 2); !errors.Is(err, ErrAlasanRefundTidakValid) {
+		t.Errorf("alasan kosong err = %v, want ErrAlasanRefundTidakValid", err)
+	}
+	if _, err := svc.RefundOrder(ctx, 999, "salah", 2); !errors.Is(err, ErrOrderTidakDitemukan) {
+		t.Errorf("order tidak ada err = %v, want ErrOrderTidakDitemukan", err)
+	}
+
+	bar, err := svc.KDS(ctx, model.StationBar)
+	if err != nil || len(bar) != 1 {
+		t.Fatalf("KDS = %+v, %v", bar, err)
+	}
+	itemID := bar[0].Items[0].ID
+	if _, err := svc.UpdateItemStatus(ctx, itemID, model.OrderItemStatusDiproses); err != nil {
+		t.Fatalf("UpdateItemStatus = %v", err)
+	}
+
+	if _, err := svc.RefundOrder(ctx, created.OrderID, "salah", 2); !errors.Is(err, ErrRefundTidakBoleh) {
+		t.Errorf("sudah diproses err = %v, want ErrRefundTidakBoleh", err)
+	}
+}
+
 func TestListOrdersAktifHanyaHariIni(t *testing.T) {
 	mem := memory.NewStore()
 	svc := NewPOSService(mem)

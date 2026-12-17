@@ -395,6 +395,54 @@ func (s *Store) UpdateOrderStatus(_ context.Context, orderID int64, status strin
 	return nil, false, nil
 }
 
+// RefundOrder membatalkan pesanan yang sudah dibayar dan menandai pembayarannya
+// sebagai refund, hanya jika pesanan belum diproses KDS.
+func (s *Store) RefundOrder(_ context.Context, orderID int64, alasan string, userID int64, at time.Time) (*model.OrderRecord, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, rec := range s.orders {
+		if rec.Order.ID != orderID {
+			continue
+		}
+		if rec.Order.Status != model.OrderStatusDibayar {
+			return nil, false, nil
+		}
+		if rec.Payment == nil || rec.Payment.Status != model.PaymentStatusLunas {
+			return nil, false, nil
+		}
+		if len(rec.Lines) == 0 {
+			return nil, false, nil
+		}
+		for _, line := range rec.Lines {
+			if line.Item == nil {
+				continue
+			}
+			if line.Item.Status != model.OrderItemStatusAntri || line.Item.MulaiPada != nil || line.Item.SiapPada != nil {
+				return nil, false, nil
+			}
+		}
+
+		prev := rec.Order.Status
+		rec.Order.Status = model.OrderStatusDibatalkan
+		rec.Payment.Status = model.PaymentStatusRefund
+
+		s.nextLogID++
+		actor := userID
+		rec.Logs = append(rec.Logs, &model.OrderStatusLog{
+			ID:         s.nextLogID,
+			OrderID:    orderID,
+			DariStatus: &prev,
+			KeStatus:   model.OrderStatusDibatalkan,
+			UserID:     &actor,
+			Alasan:     alasan,
+			Waktu:      at,
+		})
+		return cloneOrder(rec), true, nil
+	}
+	return nil, false, nil
+}
+
 // ItemStation mengembalikan stasiun penyiapan sebuah item pesanan.
 func (s *Store) ItemStation(_ context.Context, itemID int64) (string, bool, error) {
 	s.mu.Lock()

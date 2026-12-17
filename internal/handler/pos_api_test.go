@@ -42,6 +42,7 @@ func newPOSAPIRouter(t *testing.T) (*gin.Engine, *service.POSService) {
 	r.GET("/api/kds", withUser(barista), h.KDS)
 	r.POST("/api/kds/items/:id/status", withUser(barista), h.UpdateItemStatus)
 	r.POST("/api/orders/:id/status", withUser(kasir), h.FinishOrder)
+	r.POST("/api/orders/:id/refund", withUser(kasir), h.RefundOrder)
 	return r, svc
 }
 
@@ -168,6 +169,43 @@ func TestAPICreateOrderDanKDS(t *testing.T) {
 	finish := doJSON(t, r, http.MethodPost, "/api/orders/"+strconv.FormatInt(created.OrderID, 10)+"/status", `{}`)
 	if finish.Code != http.StatusOK {
 		t.Fatalf("finish order = %d, want 200: %s", finish.Code, finish.Body.String())
+	}
+}
+
+func TestAPIRefundOrder(t *testing.T) {
+	r, svc := newPOSAPIRouter(t)
+
+	created, err := svc.CreateOrder(context.Background(), service.CreateOrderInput{
+		Metode:   model.PaymentMethodTunai,
+		Diterima: 50000,
+		Items:    []service.CreateOrderItemInput{{MenuItemID: 1, Qty: 1, OptionIDs: []int64{3}}},
+	}, 2)
+	if err != nil {
+		t.Fatalf("CreateOrder = %v", err)
+	}
+
+	kosong := doJSON(t, r, http.MethodPost, "/api/orders/"+strconv.FormatInt(created.OrderID, 10)+"/refund", `{"alasan":"  "}`)
+	if kosong.Code != http.StatusBadRequest {
+		t.Fatalf("alasan kosong = %d, want 400: %s", kosong.Code, kosong.Body.String())
+	}
+
+	w := doJSON(t, r, http.MethodPost, "/api/orders/"+strconv.FormatInt(created.OrderID, 10)+"/refund", `{"alasan":"salah pesan"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("refund = %d, want 200: %s", w.Code, w.Body.String())
+	}
+	var view struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &view); err != nil {
+		t.Fatalf("respons refund bukan JSON valid: %v", err)
+	}
+	if view.Status != model.OrderStatusDibatalkan {
+		t.Errorf("status = %q, want dibatalkan", view.Status)
+	}
+
+	lagi := doJSON(t, r, http.MethodPost, "/api/orders/"+strconv.FormatInt(created.OrderID, 10)+"/refund", `{"alasan":"lagi"}`)
+	if lagi.Code != http.StatusConflict {
+		t.Errorf("refund kedua = %d, want 409: %s", lagi.Code, lagi.Body.String())
 	}
 }
 

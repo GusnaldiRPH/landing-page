@@ -30,6 +30,8 @@
   var refreshButton = document.getElementById("riwayat-refresh");
   var rowsBody = document.getElementById("riwayat-rows");
   var toast = document.getElementById("pos-toast");
+  var shell = document.querySelector(".pos-shell");
+  var csrfToken = shell ? shell.getAttribute("data-csrf") || "" : "";
   var toastTimer = null;
   var loading = false;
 
@@ -111,7 +113,7 @@
     if (!rows.length) {
       var emptyRow = el("tr");
       var emptyCell = el("td", "adm-empty", "Belum ada pesanan pada tanggal ini.");
-      emptyCell.colSpan = 8;
+      emptyCell.colSpan = 9;
       emptyRow.appendChild(emptyCell);
       rowsBody.appendChild(emptyRow);
       return;
@@ -142,6 +144,17 @@
 
       tr.appendChild(el("td", "is-num", rupiah(order.total)));
 
+      var actionCell = el("td");
+      if (order.bisa_refund) {
+        var refund = el("button", "riwayat-refund", "Refund");
+        refund.type = "button";
+        refund.setAttribute("data-refund", String(order.order_id));
+        actionCell.appendChild(refund);
+      } else {
+        actionCell.textContent = "-";
+      }
+      tr.appendChild(actionCell);
+
       rowsBody.appendChild(tr);
     });
   }
@@ -160,6 +173,56 @@
     setText("riwayat-updated", "diperbarui " + jam(new Date().toISOString()) + " WIB");
 
     fillTable(orders);
+  }
+
+  function refundOrder(orderID, button) {
+    var alasan = window.prompt("Alasan refund untuk pesanan ini (wajib diisi):");
+    if (alasan === null) {
+      return;
+    }
+    alasan = alasan.trim();
+    if (!alasan) {
+      showToast("Alasan refund wajib diisi.");
+      return;
+    }
+    if (!window.confirm("Refund penuh pesanan ini? Tindakan ini tidak bisa dibatalkan.")) {
+      return;
+    }
+
+    button.disabled = true;
+    fetch("/api/orders/" + encodeURIComponent(orderID) + "/refund", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify({ alasan: alasan }),
+    })
+      .then(function (response) {
+        return response
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (body) {
+            return { ok: response.ok, body: body };
+          });
+      })
+      .then(function (result) {
+        if (!result.ok) {
+          showToast(result.body && result.body.error ? result.body.error : "Gagal melakukan refund.");
+          button.disabled = false;
+          return;
+        }
+        showToast("Pesanan direfund.");
+        load();
+      })
+      .catch(function () {
+        showToast("Tidak bisa menghubungi server.");
+        button.disabled = false;
+      });
   }
 
   // ---------- Muat data ----------
@@ -215,6 +278,15 @@
   }
   if (refreshButton) {
     refreshButton.addEventListener("click", load);
+  }
+  if (rowsBody) {
+    rowsBody.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-refund]");
+      if (!button) {
+        return;
+      }
+      refundOrder(button.getAttribute("data-refund"), button);
+    });
   }
 
   load();

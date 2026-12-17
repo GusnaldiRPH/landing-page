@@ -896,12 +896,15 @@
 
 .kds-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 16px;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: 18px;
   align-items: start;
 }
 
 .kds-card {
+  width: 100%;
+  max-width: 720px;
   background-color: #fff;
   border: 1px solid #e2dccd;
   border-radius: 16px;
@@ -960,12 +963,43 @@
   flex-direction: column;
 }
 
+.kds-card__refund-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+  background-color: #fbf6ec;
+  border-bottom: 1px solid #f0eadf;
+}
+
+.kds-refund {
+  padding: 6px 14px;
+  border: 1px solid #b4432f;
+  border-radius: 9px;
+  background-color: #fff;
+  color: #b4432f;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.kds-refund:hover {
+  background-color: #b4432f;
+  color: #fff;
+}
+
+.kds-refund:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .kds-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 16px 16px;
   border-bottom: 1px solid #f0eadf;
 }
 
@@ -993,26 +1027,26 @@
 }
 
 .kds-item__title {
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
 .kds-item__opt {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: #7d857a;
 }
 
 .kds-item__note {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: #b4432f;
 }
 
 .kds-action {
   flex-shrink: 0;
-  padding: 8px 14px;
+  padding: 10px 18px;
   border-radius: 9px;
   border: 0;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: #fff;
   transition: background-color 0.12s ease;
@@ -1513,6 +1547,52 @@
 }
 
 .order-card__done:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.order-card__refund {
+  padding: 6px 12px;
+  border: 1px solid #b4432f;
+  border-radius: 999px;
+  background-color: #fff;
+  color: #b4432f;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.order-card__refund:hover {
+  background-color: #b4432f;
+  color: #fff;
+}
+
+.order-card__refund:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.riwayat-refund {
+  padding: 4px 11px;
+  border: 1px solid #b4432f;
+  border-radius: 999px;
+  background-color: #fff;
+  color: #b4432f;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.riwayat-refund:hover {
+  background-color: #b4432f;
+  color: #fff;
+}
+
+.riwayat-refund:disabled {
   opacity: 0.55;
   cursor: wait;
 }

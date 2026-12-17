@@ -27,6 +27,9 @@ var (
 	ErrScopeTidakValid      = errors.New("scope pesanan tidak valid")
 	ErrTanggalTidakValid    = errors.New("tanggal tidak valid")
 
+	ErrRefundTidakBoleh       = errors.New("pesanan tidak bisa direfund")
+	ErrAlasanRefundTidakValid = errors.New("alasan refund wajib diisi (maks. 500 karakter)")
+
 	// ErrPenyimpanan dipakai untuk kegagalan database. Detailnya hanya untuk log.
 	ErrPenyimpanan = errors.New("penyimpanan data gagal")
 )
@@ -51,6 +54,7 @@ type POSStore interface {
 	FindOrder(ctx context.Context, orderID int64) (*model.OrderRecord, error)
 	UpdateItemStatus(ctx context.Context, itemID int64, status string, at time.Time) (*model.OrderRecord, bool, error)
 	UpdateOrderStatus(ctx context.Context, orderID int64, status string, at time.Time) (*model.OrderRecord, bool, error)
+	RefundOrder(ctx context.Context, orderID int64, alasan string, userID int64, at time.Time) (*model.OrderRecord, bool, error)
 	ItemStation(ctx context.Context, itemID int64) (string, bool, error)
 	MenuImage(ctx context.Context, menuItemID int64) (*model.MenuImage, error)
 }
@@ -127,6 +131,7 @@ type OrderView struct {
 	Metode        string          `json:"metode"`
 	DibuatPada    time.Time       `json:"dibuat_pada"`
 	SelesaiPada   *time.Time      `json:"selesai_pada,omitempty"`
+	BisaRefund    bool            `json:"bisa_refund"`
 	Items         []OrderItemView `json:"items"`
 }
 
@@ -167,6 +172,7 @@ type KDSOrder struct {
 	Tipe          string    `json:"tipe"`
 	Status        string    `json:"status"`
 	DibuatPada    time.Time `json:"dibuat_pada"`
+	BisaRefund    bool      `json:"bisa_refund"`
 	Items         []KDSItem `json:"items"`
 }
 
@@ -473,6 +479,65 @@ func (s *POSService) FinishOrder(ctx context.Context, orderID int64) (*KDSOrder,
 	return &order, nil
 }
 
+// bisaRefund menentukan apakah pesanan memenuhi syarat refund penuh: sudah
+// dibayar lunas dan belum disentuh KDS (semua item masih antri).
+func bisaRefund(rec *model.OrderRecord) bool {
+	if rec == nil || rec.Order == nil {
+		return false
+	}
+	if rec.Order.Status != model.OrderStatusDibayar {
+		return false
+	}
+	if rec.Payment == nil || rec.Payment.Status != model.PaymentStatusLunas {
+		return false
+	}
+	if len(rec.Lines) == 0 {
+		return false
+	}
+	item := 0
+	for _, line := range rec.Lines {
+		if line.Item == nil {
+			continue
+		}
+		item++
+		if line.Item.Status != model.OrderItemStatusAntri || line.Item.MulaiPada != nil || line.Item.SiapPada != nil {
+			return false
+		}
+	}
+	return item > 0
+}
+
+// RefundOrder membatalkan pesanan yang sudah dibayar dan menandai pembayarannya
+// sebagai refund. Pesanan yang sudah diproses KDS tidak boleh direfund.
+func (s *POSService) RefundOrder(ctx context.Context, orderID int64, alasan string, userID int64) (*OrderView, error) {
+	alasan = strings.TrimSpace(alasan)
+	if alasan == "" || len([]rune(alasan)) > 500 {
+		return nil, ErrAlasanRefundTidakValid
+	}
+
+	target, err := s.store.FindOrder(ctx, orderID)
+	if err != nil {
+		return nil, storageErr(err)
+	}
+	if target == nil {
+		return nil, ErrOrderTidakDitemukan
+	}
+	if !bisaRefund(target) {
+		return nil, ErrRefundTidakBoleh
+	}
+
+	rec, ok, err := s.store.RefundOrder(ctx, orderID, alasan, userID, time.Now().In(wib))
+	if err != nil {
+		return nil, storageErr(err)
+	}
+	if !ok {
+		return nil, ErrRefundTidakBoleh
+	}
+
+	view := orderView(rec)
+	return &view, nil
+}
+
 func pilihOpsi(detail model.MenuItemDetail, optionIDs []int64) ([]*model.OrderItemOption, error) {
 	type opsiGrup struct {
 		option model.Option
@@ -556,6 +621,7 @@ func kdsOrder(rec *model.OrderRecord, items []KDSItem) KDSOrder {
 		Tipe:          rec.Order.Tipe,
 		Status:        rec.Order.Status,
 		DibuatPada:    rec.Order.DibuatPada,
+		BisaRefund:    bisaRefund(rec),
 		Items:         items,
 	}
 }
@@ -616,6 +682,7 @@ func orderView(rec *model.OrderRecord) OrderView {
 		Metode:        metode,
 		DibuatPada:    rec.Order.DibuatPada,
 		SelesaiPada:   rec.Order.SelesaiPada,
+		BisaRefund:    bisaRefund(rec),
 		Items:         items,
 	}
 }

@@ -26,6 +26,7 @@ type POSProvider interface {
 	ItemStation(ctx context.Context, itemID int64) (string, bool)
 	UpdateItemStatus(ctx context.Context, itemID int64, status string) (*service.KDSOrder, error)
 	FinishOrder(ctx context.Context, orderID int64) (*service.KDSOrder, error)
+	RefundOrder(ctx context.Context, orderID int64, alasan string, userID int64) (*service.OrderView, error)
 }
 
 // POSHandler melayani endpoint JSON layar kasir dan KDS.
@@ -153,6 +154,37 @@ func (h *POSHandler) FinishOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
+// RefundOrder membatalkan pesanan yang sudah dibayar dan menandai pembayarannya
+// sebagai refund. Alasan wajib diisi.
+func (h *POSHandler) RefundOrder(c *gin.Context) {
+	user, ok := middleware.UserFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	orderID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || orderID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id pesanan tidak valid"})
+		return
+	}
+
+	var input struct {
+		Alasan string `json:"alasan"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "format permintaan tidak valid"})
+		return
+	}
+
+	order, err := h.pos.RefundOrder(c.Request.Context(), orderID, input.Alasan, user.ID)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
 func bolehStasiun(role, station string) bool {
 	switch role {
 	case model.RoleAdmin:
@@ -189,8 +221,11 @@ func posStatus(err error) int {
 		errors.Is(err, service.ErrStasiunTidakValid),
 		errors.Is(err, service.ErrStatusTidakValid),
 		errors.Is(err, service.ErrScopeTidakValid),
-		errors.Is(err, service.ErrTanggalTidakValid):
+		errors.Is(err, service.ErrTanggalTidakValid),
+		errors.Is(err, service.ErrAlasanRefundTidakValid):
 		return http.StatusBadRequest
+	case errors.Is(err, service.ErrRefundTidakBoleh):
+		return http.StatusConflict
 	case errors.Is(err, service.ErrMenuTidakTersedia),
 		errors.Is(err, service.ErrItemTidakDitemukan),
 		errors.Is(err, service.ErrOrderTidakDitemukan):

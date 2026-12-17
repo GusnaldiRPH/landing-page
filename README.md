@@ -155,6 +155,7 @@ Alur operasional saat ini:
 4. Barista/koki membuka `/kds/bar` atau `/kds/dapur`, menekan **Proses** lalu **Siap**. Saat semua item siap, status pesanan menjadi `siap`.
 5. Kasir/admin dapat memantau pesanan aktif di `/kasir/pesanan` (polling otomatis) dan membuka `/kasir/riwayat` untuk melihat seluruh pesanan pada tanggal tertentu beserta ringkasan penjualan.
 6. Kasir/admin dapat menandai pesanan `selesai` lewat API setelah pesanan `siap`.
+7. Admin, kasir, barista, atau koki dapat melakukan **refund penuh** lewat tombol **Refund** di halaman pesanan kasir, layar KDS, atau tabel riwayat (API `POST /api/orders/:id/refund` dengan `{"alasan":"..."}`). Syarat: pesanan berstatus `dibayar`, pembayaran `lunas`, dan semua item masih `antri` (belum diproses KDS); alasan wajib diisi. Efeknya `orders.status` menjadi `dibatalkan`, `payments.status` menjadi `refund`, dan log status dicatat. Pesanan yang sudah direfund tidak dihitung sebagai penjualan.
 
 Catatan tahap ini:
 
@@ -172,6 +173,7 @@ Endpoint JSON (wajib login):
 | GET | `/api/kds?station=bar\|dapur` | barista, koki, admin |
 | POST | `/api/kds/items/:id/status` | barista, koki, admin |
 | POST | `/api/orders/:id/status` | kasir, admin |
+| POST | `/api/orders/:id/refund` | admin, kasir, barista, koki |
 
 ## Dashboard Admin
 
@@ -242,6 +244,7 @@ Endpoint admin (wajib login + peran `admin`):
 | GET | `/api/kds` | Antrean KDS per stasiun |
 | POST | `/api/kds/items/:id/status` | Ubah status item (`diproses`/`siap`) |
 | POST | `/api/orders/:id/status` | Tandai pesanan selesai |
+| POST | `/api/orders/:id/refund` | Refund penuh pesanan berstatus `dibayar` yang belum diproses KDS (body `alasan` wajib) |
 | GET | `/api/admin/summary` | Ringkasan penjualan hari ini (admin) |
 | GET | `/static/` | File statis (CSS, JS, gambar) |
 | GET | `/media/menu/:id` | Foto menu dari database (publik, cache immutable) |

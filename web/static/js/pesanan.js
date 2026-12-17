@@ -149,6 +149,12 @@
 
     var kanan = el("div", "order-card__actions");
     kanan.appendChild(el("strong", "order-card__total", rupiah(order.total)));
+    if (order.bisa_refund) {
+      var refund = el("button", "order-card__refund", "Refund");
+      refund.type = "button";
+      refund.setAttribute("data-refund", String(order.order_id));
+      kanan.appendChild(refund);
+    }
     if (order.status === "siap") {
       var selesai = el("button", "order-card__done", "Selesaikan");
       selesai.type = "button";
@@ -264,8 +270,63 @@
       });
   }
 
+  function refundOrder(orderID, button) {
+    var alasan = window.prompt("Alasan refund untuk pesanan ini (wajib diisi):");
+    if (alasan === null) {
+      return;
+    }
+    alasan = alasan.trim();
+    if (!alasan) {
+      showToast("Alasan refund wajib diisi.");
+      return;
+    }
+    if (!window.confirm("Refund penuh pesanan ini? Tindakan ini tidak bisa dibatalkan.")) {
+      return;
+    }
+
+    button.disabled = true;
+    fetch("/api/orders/" + encodeURIComponent(orderID) + "/refund", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify({ alasan: alasan }),
+    })
+      .then(function (response) {
+        return response
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (body) {
+            return { ok: response.ok, body: body };
+          });
+      })
+      .then(function (result) {
+        if (!result.ok) {
+          showToast(result.body && result.body.error ? result.body.error : "Gagal melakukan refund.");
+          button.disabled = false;
+          return;
+        }
+        showToast("Pesanan direfund.");
+        load();
+      })
+      .catch(function () {
+        showToast("Tidak bisa menghubungi server.");
+        button.disabled = false;
+      });
+  }
+
   if (listEl) {
     listEl.addEventListener("click", function (event) {
+      var refund = event.target.closest("[data-refund]");
+      if (refund) {
+        refundOrder(refund.getAttribute("data-refund"), refund);
+        return;
+      }
       var button = event.target.closest("[data-order]");
       if (!button) {
         return;

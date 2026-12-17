@@ -132,6 +132,7 @@ func New(content fs.FS, staticFS fs.FS, db *database.DB, cfg config.Config) (*gi
 	staff.GET("/api/kds", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.KDS)
 	staff.POST("/api/kds/items/:id/status", middleware.RequireRole(model.RoleBarista, model.RoleKoki, model.RoleAdmin), posAPI.UpdateItemStatus)
 	staff.POST("/api/orders/:id/status", middleware.RequireRole(model.RoleKasir, model.RoleAdmin), posAPI.FinishOrder)
+	staff.POST("/api/orders/:id/refund", middleware.RequireRole(model.RoleAdmin, model.RoleKasir, model.RoleBarista, model.RoleKoki), posAPI.RefundOrder)
 
 	admin := staff.Group("/api/admin", middleware.RequireRole(model.RoleAdmin))
 	admin.GET("/summary", adminHandler.Summary)
