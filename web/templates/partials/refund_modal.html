@@ -1,0 +1,31 @@
+{{define "refund_modal"}}
+    <div class="adm-modal" id="refund-modal" hidden>
+      <div class="adm-modal__overlay" data-refund-close></div>
+      <form class="adm-modal__dialog adm-modal__dialog--sm refund-modal" id="refund-form" role="dialog" aria-modal="true" aria-labelledby="refund-modal-title" novalidate>
+        <div class="adm-modal__head">
+          <h2 id="refund-modal-title">Refund pesanan</h2>
+          <button type="button" class="adm-icon-btn" data-refund-close aria-label="Tutup">×</button>
+        </div>
+
+        <div class="refund-modal__meta">
+          <span class="refund-modal__meta-label">Pesanan</span>
+          <strong id="refund-modal-order">#-</strong>
+          <span class="refund-modal__meta-total" id="refund-modal-total" hidden></span>
+        </div>
+
+        <p class="adm-modal__note">Refund penuh akan membatalkan pesanan dan mengembalikan pembayaran. Tindakan ini tidak bisa dibatalkan.</p>
+
+        <label class="adm-field">
+          <span>Alasan refund</span>
+          <textarea id="refund-modal-alasan" rows="3" maxlength="500" placeholder="Contoh: pelanggan membatalkan pesanan" required></textarea>
+        </label>
+
+        <p class="refund-modal__error" id="refund-modal-error" role="alert" hidden></p>
+
+        <div class="adm-modal__foot">
+          <button type="button" class="adm-btn adm-btn--ghost" data-refund-close>Batal</button>
+          <button type="submit" class="refund-modal__submit" id="refund-modal-submit">Refund penuh</button>
+        </div>
+      </form>
+    </div>
+{{end}}

@@ -444,6 +444,30 @@
     }
   });
 
+  // ---------- Tipe pesanan ----------
+  var orderType = "dine_in";
+  var typeOptions = Array.prototype.slice.call(document.querySelectorAll("[data-tipe]"));
+  var receiptTypeEl = document.getElementById("receipt-type");
+
+  function setOrderType(value) {
+    orderType = value === "take_away" ? "take_away" : "dine_in";
+    typeOptions.forEach(function (option) {
+      var active = option.getAttribute("data-tipe") === orderType;
+      option.classList.toggle("is-active", active);
+      option.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (receiptTypeEl) {
+      receiptTypeEl.textContent = orderType === "take_away" ? "Bawa pulang" : "Makan di tempat";
+    }
+  }
+
+  typeOptions.forEach(function (option) {
+    option.addEventListener("click", function () {
+      setOrderType(option.getAttribute("data-tipe"));
+    });
+  });
+  setOrderType("dine_in");
+
   // ---------- Metode pembayaran ----------
   var method = "tunai";
   document.querySelectorAll("[data-pay]").forEach(function (option) {
@@ -499,7 +523,7 @@
       }
 
       var payload = {
-        tipe: "dine_in",
+        tipe: orderType,
         nama_pelanggan: customerInput ? customerInput.value.trim() : "",
         catatan: "",
         metode: method,
@@ -560,6 +584,7 @@
             receiptNumberEl.textContent = "#KSR-" + padNumber((result.body.nomor_urut || 0) + 1);
           }
           cart.clear();
+          setOrderType("dine_in");
           if (customerInput) {
             customerInput.value = "";
           }

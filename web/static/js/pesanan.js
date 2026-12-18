@@ -153,6 +153,8 @@
       var refund = el("button", "order-card__refund", "Refund");
       refund.type = "button";
       refund.setAttribute("data-refund", String(order.order_id));
+      refund.setAttribute("data-nomor", order.nomor_label || "-");
+      refund.setAttribute("data-total", String(order.total || 0));
       kanan.appendChild(refund);
     }
     if (order.status === "siap") {
@@ -271,53 +273,20 @@
   }
 
   function refundOrder(orderID, button) {
-    var alasan = window.prompt("Alasan refund untuk pesanan ini (wajib diisi):");
-    if (alasan === null) {
+    if (!window.RefundModal) {
+      showToast("Form refund tidak tersedia. Muat ulang halaman.");
       return;
     }
-    alasan = alasan.trim();
-    if (!alasan) {
-      showToast("Alasan refund wajib diisi.");
-      return;
-    }
-    if (!window.confirm("Refund penuh pesanan ini? Tindakan ini tidak bisa dibatalkan.")) {
-      return;
-    }
-
-    button.disabled = true;
-    fetch("/api/orders/" + encodeURIComponent(orderID) + "/refund", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "X-CSRF-Token": csrfToken,
-      },
-      body: JSON.stringify({ alasan: alasan }),
-    })
-      .then(function (response) {
-        return response
-          .json()
-          .catch(function () {
-            return {};
-          })
-          .then(function (body) {
-            return { ok: response.ok, body: body };
-          });
-      })
-      .then(function (result) {
-        if (!result.ok) {
-          showToast(result.body && result.body.error ? result.body.error : "Gagal melakukan refund.");
-          button.disabled = false;
-          return;
-        }
+    window.RefundModal.open({
+      orderID: orderID,
+      nomorLabel: button.getAttribute("data-nomor") || "-",
+      total: Number(button.getAttribute("data-total") || 0),
+      trigger: button,
+      onSuccess: function () {
         showToast("Pesanan direfund.");
         load();
-      })
-      .catch(function () {
-        showToast("Tidak bisa menghubungi server.");
-        button.disabled = false;
-      });
+      },
+    });
   }
 
   if (listEl) {

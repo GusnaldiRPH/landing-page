@@ -149,13 +149,13 @@ Jangan pernah menyimpan PIN asli atau hash produksi di repo.
 
 Alur operasional saat ini:
 
-1. Kasir masuk lewat PIN, membuka `/kasir`, memilih menu (opsional: pilih gula/susu).
+1. Kasir masuk lewat PIN, membuka `/kasir`, memilih menu (opsional: pilih gula/susu), lalu menentukan **tipe pesanan**: *Makan di tempat* (`dine_in`, default) atau *Bawa pulang* (`take_away`).
 2. Tombol **Kirim ke Barista** membuat pesanan dan **mencatat pembayaran lunas** sekaligus (tunai menghitung kembalian; QRIS dianggap lunas sebesar total).
 3. Item otomatis masuk antrean KDS sesuai stasiun (`bar` atau `dapur`).
 4. Barista/koki membuka `/kds/bar` atau `/kds/dapur`, menekan **Proses** lalu **Siap**. Saat semua item siap, status pesanan menjadi `siap`.
 5. Kasir/admin dapat memantau pesanan aktif di `/kasir/pesanan` (polling otomatis) dan membuka `/kasir/riwayat` untuk melihat seluruh pesanan pada tanggal tertentu beserta ringkasan penjualan.
 6. Kasir/admin dapat menandai pesanan `selesai` lewat API setelah pesanan `siap`.
-7. Admin, kasir, barista, atau koki dapat melakukan **refund penuh** lewat tombol **Refund** di halaman pesanan kasir, layar KDS, atau tabel riwayat (API `POST /api/orders/:id/refund` dengan `{"alasan":"..."}`). Syarat: pesanan berstatus `dibayar`, pembayaran `lunas`, dan semua item masih `antri` (belum diproses KDS); alasan wajib diisi. Efeknya `orders.status` menjadi `dibatalkan`, `payments.status` menjadi `refund`, dan log status dicatat. Pesanan yang sudah direfund tidak dihitung sebagai penjualan.
+7. Admin, kasir, barista, atau koki dapat melakukan **refund penuh** lewat tombol **Refund** di halaman pesanan kasir, layar KDS, atau tabel riwayat. Tombol membuka modal konfirmasi (bukan dialog bawaan browser) berisi ringkasan nomor pesanan dan kolom alasan wajib (maks 500 karakter), lalu memanggil API `POST /api/orders/:id/refund` dengan `{"alasan":"..."}`. Syarat: pesanan berstatus `dibayar`, pembayaran `lunas`, dan semua item masih `antri` (belum diproses KDS); alasan wajib diisi. Efeknya `orders.status` menjadi `dibatalkan`, `payments.status` menjadi `refund`, dan log status dicatat. Pesanan yang sudah direfund tidak dihitung sebagai penjualan.
 
 Catatan tahap ini:
 

@@ -33,7 +33,7 @@ func TestKDSPage(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	body := w.Body.String()
-	for _, want := range []string{"Antrean", "Layar Barista", "Bagas", `data-station="bar"`, "test-csrf"} {
+	for _, want := range []string{"Antrean", "Layar Barista", "Bagas", `data-station="bar"`, "test-csrf", `id="refund-modal"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body tidak memuat %q", want)
 		}

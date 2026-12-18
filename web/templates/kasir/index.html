@@ -56,6 +56,7 @@
               <p class="font-display text-base font-semibold">Kedai Rimbun</p>
               <p class="text-[11px] text-[#7d857a]">Kasir: {{.User.Nama}}</p>
               <p class="text-[11px] text-[#7d857a]" data-receipt-stamp>{{.Tanggal}}</p>
+              <p class="text-[11px] font-semibold text-[#4a5347]" id="receipt-type">Makan di tempat</p>
             </div>
 
             <div class="receipt__table">
@@ -75,6 +76,20 @@
             <div class="summary__head">
               <h2 class="font-display text-lg font-medium">Ringkasan pesanan</h2>
               <span class="summary__badge">Belum dibayar</span>
+            </div>
+
+            <div class="order-type">
+              <span class="order-type__label">Tipe pesanan</span>
+              <div class="pay-toggle" role="group" aria-label="Tipe pesanan">
+                <button type="button" data-tipe="dine_in" class="pay-option is-active" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+                  Makan di tempat
+                </button>
+                <button type="button" data-tipe="take_away" class="pay-option" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                  Bawa pulang
+                </button>
+              </div>
             </div>
 
             <label class="customer-field">

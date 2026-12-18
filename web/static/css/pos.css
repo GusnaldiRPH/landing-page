@@ -405,6 +405,31 @@
   letter-spacing: 0.02em;
 }
 
+.order-type {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.order-type__label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pos-muted);
+}
+
+.order-type .pay-option {
+  gap: 5px;
+  font-size: 0.76rem;
+  padding: 9px 6px;
+}
+
+.order-type .pay-option svg {
+  width: 15px;
+  height: 15px;
+}
+
 .customer-field {
   display: flex;
   flex-direction: column;
@@ -1984,6 +2009,81 @@ a.adm-tab.is-active:hover {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+/* ---------- Modal refund ---------- */
+.refund-modal__meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: #faf8f3;
+  border: 1px solid #eee7db;
+}
+
+.refund-modal__meta-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pos-muted);
+}
+
+.refund-modal__meta strong {
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.refund-modal__meta-total {
+  margin-left: auto;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #4a5347;
+  font-variant-numeric: tabular-nums;
+}
+
+.refund-modal__error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background-color: #fbebe7;
+  border: 1px solid #f0c9c0;
+  color: #b4432f;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.refund-modal__error[hidden] {
+  display: none;
+}
+
+.refund-modal__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 18px;
+  border: 1px solid #b4432f;
+  border-radius: 999px;
+  background-color: #b4432f;
+  color: #fff;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.refund-modal__submit:hover {
+  background-color: #9c3826;
+  border-color: #9c3826;
+}
+
+.refund-modal__submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .adm-form-grid {

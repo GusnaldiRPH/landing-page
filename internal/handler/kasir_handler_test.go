@@ -60,7 +60,7 @@ func TestKasirPage(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	body := w.Body.String()
-	for _, want := range []string{"Menu", "Kopi Susu Aren", "Kirim ke Barista", "Naya", "test-csrf", "KSR-001", `id="pos-menu"`} {
+	for _, want := range []string{"Menu", "Kopi Susu Aren", "Kirim ke Barista", "Naya", "test-csrf", "KSR-001", `id="pos-menu"`, `data-tipe="dine_in"`, `data-tipe="take_away"`, "Bawa pulang"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body tidak memuat %q", want)
 		}
@@ -109,7 +109,7 @@ func TestKasirPesananDanRiwayatPage(t *testing.T) {
 	if pesanan.Code != http.StatusOK {
 		t.Fatalf("GET /kasir/pesanan = %d, want 200", pesanan.Code)
 	}
-	for _, want := range []string{"Pesanan", "Buka riwayat", `id="pesanan-list"`, `href="/kasir/riwayat"`, "test-csrf"} {
+	for _, want := range []string{"Pesanan", "Buka riwayat", `id="pesanan-list"`, `href="/kasir/riwayat"`, "test-csrf", `id="refund-modal"`, `id="refund-modal-alasan"`} {
 		if !strings.Contains(pesanan.Body.String(), want) {
 			t.Errorf("halaman pesanan tidak memuat %q", want)
 		}
@@ -120,7 +120,7 @@ func TestKasirPesananDanRiwayatPage(t *testing.T) {
 	if riwayat.Code != http.StatusOK {
 		t.Fatalf("GET /kasir/riwayat = %d, want 200", riwayat.Code)
 	}
-	for _, want := range []string{"Riwayat", "Daftar pesanan", `id="riwayat-date"`, `href="/kasir/pesanan"`, "test-csrf"} {
+	for _, want := range []string{"Riwayat", "Daftar pesanan", `id="riwayat-date"`, `href="/kasir/pesanan"`, "test-csrf", `id="refund-modal"`} {
 		if !strings.Contains(riwayat.Body.String(), want) {
 			t.Errorf("halaman riwayat tidak memuat %q", want)
 		}
